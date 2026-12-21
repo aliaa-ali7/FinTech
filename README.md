@@ -4,8 +4,8 @@ A microservices-based digital banking platform built with **.NET 10 (LTS)**, **C
 It is a portfolio project that shows how to design and run a distributed financial system in production style:
 identity, accounts, money movement and notifications as separate services that talk over asynchronous messaging.
 
-> **Status:** Phases 0 and 1 are done: the solution skeleton, the containers and the shared cross-cutting code
-> (CQRS, validation, error handling, logging) are in place. No business logic has been written yet. See the [Roadmap](#roadmap).
+> **Status:** Phases 0 to 2 are done: the solution skeleton, the containers, the shared cross-cutting code
+> (CQRS, validation, error handling, logging) and the Identity service (registration, login, JWT) are in place. See the [Roadmap](#roadmap).
 
 ## Tech stack
 
@@ -16,6 +16,7 @@ identity, accounts, money movement and notifications as separate services that t
 | Database           | SQL Server 2022 (one database per service)          |
 | Messaging          | RabbitMQ                                            |
 | Caching            | Redis                                               |
+| Authentication     | ASP.NET Core Identity, JWT access tokens, rotating refresh tokens |
 | CQRS               | In-house dispatcher (no MediatR)                    |
 | Validation         | FluentValidation                                    |
 | Logging            | Serilog + Seq (structured logs)                     |
@@ -108,6 +109,49 @@ flowchart LR
 All hosts get the web concerns through two calls: `builder.AddServiceDefaults()` and `app.UseServiceDefaults()`.
 To follow one request in Seq, filter by `CorrelationId = '<value of the X-Correlation-ID response header>'`.
 
+### Authentication
+
+Login returns two tokens: a short-lived **access token** (JWT, 15 minutes) that is sent with every request, and a
+**refresh token** (random string, 7 days) that is only used to get new tokens. A refresh token works **once**.
+
+```mermaid
+sequenceDiagram
+    actor C as Client
+    participant I as Identity API
+    participant DB as Identity DB
+
+    C->>I: POST /api/auth/login (email, password)
+    I->>DB: check password hash, count failures
+    I->>DB: store SHA-256 of refresh token R1 (new family)
+    I-->>C: access token + R1
+
+    C->>I: GET /api/auth/me (Bearer access token)
+    Note over I: signature, issuer, audience and expiry<br/>are checked without a session lookup
+    I-->>C: 200 profile
+
+    C->>I: POST /api/auth/refresh (R1)
+    I->>DB: revoke R1, store hash of R2 (same family)
+    I-->>C: new access token + R2
+
+    rect rgba(255, 0, 0, 0.1)
+    Note over C,DB: R1 is used a second time: it was probably stolen
+    C->>I: POST /api/auth/refresh (R1)
+    I->>DB: revoke the whole family (R2 too)
+    I-->>C: 401, log in again
+    end
+```
+
+- **Passwords**: at least 8 characters with upper case, lower case, digit and symbol. Five failures lock the
+  account for 15 minutes.
+- **Login errors** are identical for unknown email, wrong password and locked account.
+- **Roles** are `Customer` (every new user) and `Admin`. Policies live in `AuthorizationPolicies`
+  (`FinTech.BuildingBlocks.Web`).
+- **Other services** validate the same tokens by calling `builder.AddJwtAuthentication()` and
+  `app.UseJwtAuthentication()`.
+- **Migrations** run on startup in Development only. To add one:
+  `dotnet tool restore`, then
+  `dotnet ef migrations add <Name> --project src/Services/Identity/FinTech.Identity.Infrastructure --startup-project src/Services/Identity/FinTech.Identity.Infrastructure -o Persistence/Migrations`
+
 ## Solution structure
 
 ```
@@ -143,7 +187,8 @@ FinTech.sln
 ### Run everything with Docker
 
 ```bash
-cp .env.example .env        # then change the passwords in .env
+cp .env.example .env        # then change the passwords in .env and set JWT_SIGNING_KEY:
+openssl rand -base64 48     # prints a random value for JWT_SIGNING_KEY
 docker compose up -d --build
 docker compose ps           # wait until every container shows "healthy"
 ```
@@ -164,12 +209,30 @@ Every API exposes `GET /health`. Docker Compose uses it for container health che
 
 Stop the stack with `docker compose down` (add `-v` to also delete the data volumes).
 
+### Try the login flow in Swagger
+
+1. Open http://localhost:5001/swagger.
+2. `POST /api/auth/register` with an email, a password such as `Passw0rd!`, a first name and a last name.
+3. `POST /api/auth/login` with the same email and password. Copy the `accessToken` from the response.
+4. Click **Authorize**, paste the token (without the word `Bearer`) and confirm.
+5. `GET /api/auth/me` now returns your profile. Without the token it returns 401.
+6. `POST /api/auth/refresh` with the `refreshToken`. Send the same one again: it returns 401, and the session is over.
+
 ### Run locally without Docker
 
 ```bash
 dotnet build
 dotnet test
-dotnet run --project src/Services/Identity/FinTech.Identity.API   # http://localhost:5001/swagger
+```
+
+The Identity API needs a database and a signing key. Start SQL Server with `docker compose up -d sqlserver`, stop the
+`identity-api` container if it is running (same port), and keep the secrets outside the repository:
+
+```bash
+cd src/Services/Identity/FinTech.Identity.API
+dotnet user-secrets set "ConnectionStrings:Database" "Server=localhost,1434;Database=FinTech_Identity;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True"
+dotnet user-secrets set "Jwt:SigningKey" "<JWT_SIGNING_KEY>"
+dotnet run   # http://localhost:5001/swagger
 ```
 
 ## Engineering conventions
@@ -186,7 +249,7 @@ dotnet run --project src/Services/Identity/FinTech.Identity.API   # http://local
 | ----- | ----- | ---------- |
 | **0** | Project setup ✅ | Solution layout, Clean Architecture skeleton, Docker Compose infrastructure, health checks |
 | **1** | Shared kernel & cross-cutting concerns ✅ | CQRS with an in-house dispatcher, validation pipeline, Result-to-ProblemDetails mapping, Serilog → Seq, global exception handling |
-| **2** | Identity service | Registration/login, JWT access + refresh tokens, ASP.NET Core Identity, roles & policies |
+| **2** | Identity service ✅ | Registration/login, JWT access + refresh tokens, ASP.NET Core Identity, roles & policies |
 | **3** | Accounts service | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
 | **4** | Transactions service | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
 | **5** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
