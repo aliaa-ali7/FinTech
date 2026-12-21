@@ -136,6 +136,7 @@ services:
     environment:
       <<: *api-env
       ConnectionStrings__Database: Server=sqlserver;Database=FinTech_Accounts;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required (see .env.example)}
     ports:
       - "5002:8080"
 

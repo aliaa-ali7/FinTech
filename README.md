@@ -4,8 +4,9 @@ A microservices-based digital banking platform built with **.NET 10 (LTS)**, **C
 It is a portfolio project that shows how to design and run a distributed financial system in production style:
 identity, accounts, money movement and notifications as separate services that talk over asynchronous messaging.
 
-> **Status:** Phases 0 to 2 are done: the solution skeleton, the containers, the shared cross-cutting code
-> (CQRS, validation, error handling, logging) and the Identity service (registration, login, JWT) are in place. See the [Roadmap](#roadmap).
+> **Status:** Phases 0 to 3 are done: the solution skeleton, the containers, the shared cross-cutting code
+> (CQRS, validation, error handling, logging), the Identity service (registration, login, JWT) and the Accounts
+> service (open, view, close and freeze accounts) are in place. See the [Roadmap](#roadmap).
 
 ## Tech stack
 
@@ -152,6 +153,126 @@ sequenceDiagram
   `dotnet tool restore`, then
   `dotnet ef migrations add <Name> --project src/Services/Identity/FinTech.Identity.Infrastructure --startup-project src/Services/Identity/FinTech.Identity.Infrastructure -o Persistence/Migrations`
 
+### Accounts
+
+The `Account` aggregate holds all rules of an account. Nothing outside can change its state directly.
+
+```mermaid
+classDiagram
+    class Account {
+        <<aggregate root>>
+        +Guid Id
+        +Guid OwnerId
+        +Iban Iban
+        +Money Balance
+        +AccountStatus Status
+        +DateTime CreatedAtUtc
+        +Open(ownerId, currency, ownersAccounts, nowUtc)$ Result~Account~
+        +Credit(Money) Result
+        +Debit(Money) Result
+        +Freeze() Result
+        +Unfreeze() Result
+        +Close() Result
+    }
+    class Money {
+        <<value object>>
+        +decimal Amount
+        +Currency Currency
+        +Add(Money) Result~Money~
+        +Subtract(Money) Result~Money~
+    }
+    class Currency {
+        <<value object>>
+        +string Code
+        EGP, USD, EUR
+    }
+    class Iban {
+        <<value object>>
+        +string Value
+        +Generate()$ Iban
+        +Create(string)$ Result~Iban~
+    }
+    class AccountStatus {
+        <<enumeration>>
+        Active
+        Frozen
+        Closed
+    }
+    class DomainEvent {
+        <<event>>
+        AccountOpened
+        AccountCredited
+        AccountDebited
+        AccountFrozen
+        AccountClosed
+    }
+    Account *-- Money
+    Account *-- Iban
+    Account --> AccountStatus
+    Account ..> DomainEvent : raises
+    Money *-- Currency
+```
+
+Rules of the aggregate:
+
+- A debit cannot exceed the balance, and the currency must match.
+- A frozen or closed account cannot be credited, debited or closed.
+- Only an account with a zero balance can be closed, and closing is final.
+- A user has at most one open account per currency. A frozen account counts as open.
+
+| Endpoint | Who | Result |
+| -------- | --- | ------ |
+| `POST /api/accounts` | signed-in user | 201, or 409 if there is already an open account in this currency |
+| `GET /api/accounts` | signed-in user | own accounts |
+| `GET /api/accounts/{id}` | owner | 200, or 404 (also for someone else's account) |
+| `POST /api/accounts/{id}/close` | owner | 204, 404 or 409 |
+| `POST /api/accounts/{id}/freeze`, `/unfreeze` | admin | 204, 403, 404 or 409 |
+
+There is no endpoint to change a balance: that will only happen through the Transactions service (Phase 4).
+
+Example: opening an account.
+
+```mermaid
+sequenceDiagram
+    actor C as Client
+    participant API as Accounts API
+    participant H as OpenAccountHandler
+    participant A as Account (Domain)
+    participant DB as Accounts DB
+
+    C->>API: POST /api/accounts {"currency":"EGP"} + Bearer token
+    Note over API: validate token, user id = "sub" claim
+    API->>H: OpenAccountCommand(ownerId, "EGP")
+    H->>DB: load the owner's accounts
+    H->>A: Account.Open(...)
+    alt already has an open EGP account
+        A-->>H: Conflict error
+        H-->>API: failed Result
+        API-->>C: 409 ProblemDetails
+    else
+        A-->>H: new account + AccountOpened event
+        H->>DB: save (unique index stops simultaneous duplicates)
+        API-->>C: 201 Created
+    end
+```
+
+With curl (`TOKEN` is the `accessToken` from login, see [below](#try-the-login-flow-in-swagger)):
+
+```bash
+curl -X POST http://localhost:5002/api/accounts -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -d '{"currency":"EGP"}'
+curl http://localhost:5002/api/accounts -H "Authorization: Bearer $TOKEN"
+```
+
+There is no endpoint that creates admins. In development, add the role in the database and log in again:
+
+```sql
+USE FinTech_Identity;
+INSERT INTO AspNetUserRoles (UserId, RoleId)
+SELECT u.Id, r.Id FROM AspNetUsers u CROSS JOIN AspNetRoles r
+WHERE u.Email = 'you@example.com' AND r.Name = 'Admin';
+```
+
 ## Solution structure
 
 ```
@@ -250,7 +371,7 @@ dotnet run   # http://localhost:5001/swagger
 | **0** | Project setup ✅ | Solution layout, Clean Architecture skeleton, Docker Compose infrastructure, health checks |
 | **1** | Shared kernel & cross-cutting concerns ✅ | CQRS with an in-house dispatcher, validation pipeline, Result-to-ProblemDetails mapping, Serilog → Seq, global exception handling |
 | **2** | Identity service ✅ | Registration/login, JWT access + refresh tokens, ASP.NET Core Identity, roles & policies |
-| **3** | Accounts service | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
+| **3** | Accounts service ✅ | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
 | **4** | Transactions service | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
 | **5** | Angular frontend (v1) | Angular (latest), login/register with JWT + refresh token handling (HTTP interceptor), dashboard with accounts and balances, deposit/withdraw/transfer screens, transaction history. Calls the backend through the API Gateway (basic YARP routing and CORS added here). The frontend grows with each later phase |
 | **6** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
