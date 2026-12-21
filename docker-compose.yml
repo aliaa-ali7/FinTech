@@ -173,10 +173,13 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      Seq__ServerUrl: http://seq:5341
     ports:
       - "5000:8080"
     healthcheck: *api-healthcheck
     depends_on:
+      seq:
+        condition: service_healthy
       identity-api:
         condition: service_healthy
       accounts-api:

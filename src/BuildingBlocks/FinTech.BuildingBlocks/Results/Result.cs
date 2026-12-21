@@ -6,7 +6,7 @@ namespace FinTech.BuildingBlocks.Results;
 /// Outcome of an operation that can fail in an expected way. Used instead of exceptions
 /// for business-rule violations so failures are explicit in method signatures.
 /// </summary>
-public class Result
+public class Result : IFailureFactory<Result>
 {
     protected Result(bool isSuccess, Error error)
     {
@@ -39,9 +39,11 @@ public class Result
     public static Result<TValue> Failure<TValue>(Error error) => new(default, false, error);
 
     public static implicit operator Result(Error error) => Failure(error);
+
+    static Result IFailureFactory<Result>.FromError(Error error) => Failure(error);
 }
 
-public sealed class Result<TValue> : Result
+public sealed class Result<TValue> : Result, IFailureFactory<Result<TValue>>
 {
     private readonly TValue? _value;
 
@@ -56,4 +58,6 @@ public sealed class Result<TValue> : Result
     public static implicit operator Result<TValue>(TValue value) => Success(value);
 
     public static implicit operator Result<TValue>(Error error) => Failure<TValue>(error);
+
+    static Result<TValue> IFailureFactory<Result<TValue>>.FromError(Error error) => Failure<TValue>(error);
 }

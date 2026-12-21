@@ -1,9 +1,16 @@
+using FinTech.BuildingBlocks.Application;
+using FinTech.BuildingBlocks.Web;
+using FinTech.Transactions.Application;
+
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+builder.Services.AddCqrs(AssemblyReference.Assembly);
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+app.UseServiceDefaults();
 
 if (app.Environment.IsDevelopment())
 {
@@ -14,7 +21,5 @@ if (app.Environment.IsDevelopment())
         options.RoutePrefix = "swagger";
     });
 }
-
-app.MapHealthChecks("/health");
 
 app.Run();

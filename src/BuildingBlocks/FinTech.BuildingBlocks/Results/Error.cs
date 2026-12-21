@@ -3,7 +3,7 @@ namespace FinTech.BuildingBlocks.Results;
 /// <summary>
 /// A typed, expected failure. The <see cref="Type"/> lets the API layer map it to an HTTP status.
 /// </summary>
-public sealed record Error(string Code, string Message, ErrorType Type = ErrorType.Failure)
+public record Error(string Code, string Message, ErrorType Type = ErrorType.Failure)
 {
     public static readonly Error None = new(string.Empty, string.Empty);
 

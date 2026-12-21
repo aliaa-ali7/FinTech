@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/FinTech.BuildingBlocks.Application/FinTech.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="../FinTech.Notifications.Domain/FinTech.Notifications.Domain.csproj" />
   </ItemGroup>
 

@@ -10,6 +10,8 @@ WORKDIR /src
 # until a dependency actually changes.
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/BuildingBlocks/FinTech.BuildingBlocks/FinTech.BuildingBlocks.csproj src/BuildingBlocks/FinTech.BuildingBlocks/
+COPY src/BuildingBlocks/FinTech.BuildingBlocks.Application/FinTech.BuildingBlocks.Application.csproj src/BuildingBlocks/FinTech.BuildingBlocks.Application/
+COPY src/BuildingBlocks/FinTech.BuildingBlocks.Web/FinTech.BuildingBlocks.Web.csproj src/BuildingBlocks/FinTech.BuildingBlocks.Web/
 COPY src/Services/Notifications/FinTech.Notifications.Domain/FinTech.Notifications.Domain.csproj src/Services/Notifications/FinTech.Notifications.Domain/
 COPY src/Services/Notifications/FinTech.Notifications.Application/FinTech.Notifications.Application.csproj src/Services/Notifications/FinTech.Notifications.Application/
 COPY src/Services/Notifications/FinTech.Notifications.Infrastructure/FinTech.Notifications.Infrastructure.csproj src/Services/Notifications/FinTech.Notifications.Infrastructure/

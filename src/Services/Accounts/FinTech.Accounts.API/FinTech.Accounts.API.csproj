@@ -6,6 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/FinTech.BuildingBlocks.Web/FinTech.BuildingBlocks.Web.csproj" />
     <ProjectReference Include="../FinTech.Accounts.Application/FinTech.Accounts.Application.csproj" />
     <ProjectReference Include="../FinTech.Accounts.Infrastructure/FinTech.Accounts.Infrastructure.csproj" />
   </ItemGroup>

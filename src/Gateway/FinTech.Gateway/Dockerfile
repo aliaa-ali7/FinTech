@@ -7,9 +7,12 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/BuildingBlocks/FinTech.BuildingBlocks/FinTech.BuildingBlocks.csproj src/BuildingBlocks/FinTech.BuildingBlocks/
+COPY src/BuildingBlocks/FinTech.BuildingBlocks.Web/FinTech.BuildingBlocks.Web.csproj src/BuildingBlocks/FinTech.BuildingBlocks.Web/
 COPY src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj src/Gateway/FinTech.Gateway/
 RUN dotnet restore src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj
 
+COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Gateway/ src/Gateway/
 RUN dotnet publish src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj \
     -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
