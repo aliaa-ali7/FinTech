@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../FinTech.Transactions.Domain/FinTech.Transactions.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+# Build context: repository root
+#   docker build -f src/Gateway/FinTech.Gateway/Dockerfile .
+
+# ---------- build ----------
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG BUILD_CONFIGURATION=Release
+WORKDIR /src
+
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj src/Gateway/FinTech.Gateway/
+RUN dotnet restore src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj
+
+COPY src/Gateway/ src/Gateway/
+RUN dotnet publish src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj \
+    -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+
+# ---------- runtime ----------
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+# curl is used only by the container health check.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app/publish .
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "FinTech.Gateway.dll"]

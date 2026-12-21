@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Services/Transactions/FinTech.Transactions.Domain/FinTech.Transactions.Domain.csproj" />
+    <ProjectReference Include="../../src/Services/Transactions/FinTech.Transactions.Application/FinTech.Transactions.Application.csproj" />
+  </ItemGroup>
+
+</Project>

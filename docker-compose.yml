@@ -1,0 +1,193 @@
+name: fintech
+
+# ---------------------------------------------------------------------------
+# Shared fragments
+# ---------------------------------------------------------------------------
+x-api-healthcheck: &api-healthcheck
+  test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 15s
+
+x-api-common: &api-common
+  restart: unless-stopped
+  healthcheck: *api-healthcheck
+  depends_on:
+    sqlserver:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    seq:
+      condition: service_healthy
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Username: ${RABBITMQ_USER}
+  RabbitMq__Password: ${RABBITMQ_PASSWORD}
+  Seq__ServerUrl: http://seq:5341
+
+services:
+  # -------------------------------------------------------------------------
+  # Infrastructure
+  # -------------------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: fintech-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required (see .env.example)}
+      MSSQL_PID: Developer
+    ports:
+      - "1434:1433"   # host 1434 avoids clashing with a local SQL Server
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: fintech-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?RABBITMQ_USER is required}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    container_name: fintech-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  seq:
+    image: datalust/seq:latest
+    container_name: fintech-seq
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_ADMIN_PASSWORD:?SEQ_ADMIN_PASSWORD is required}
+    ports:
+      - "8081:80"     # UI
+      - "5341:5341"   # Ingestion
+    volumes:
+      - seq-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/80'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # -------------------------------------------------------------------------
+  # Services
+  # -------------------------------------------------------------------------
+  identity-api:
+    <<: *api-common
+    build:
+      context: .
+      dockerfile: src/Services/Identity/FinTech.Identity.API/Dockerfile
+    image: fintech/identity-api:dev
+    container_name: fintech-identity-api
+    environment:
+      <<: *api-env
+      ConnectionStrings__Database: Server=sqlserver;Database=FinTech_Identity;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5001:8080"
+
+  accounts-api:
+    <<: *api-common
+    build:
+      context: .
+      dockerfile: src/Services/Accounts/FinTech.Accounts.API/Dockerfile
+    image: fintech/accounts-api:dev
+    container_name: fintech-accounts-api
+    environment:
+      <<: *api-env
+      ConnectionStrings__Database: Server=sqlserver;Database=FinTech_Accounts;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5002:8080"
+
+  transactions-api:
+    <<: *api-common
+    build:
+      context: .
+      dockerfile: src/Services/Transactions/FinTech.Transactions.API/Dockerfile
+    image: fintech/transactions-api:dev
+    container_name: fintech-transactions-api
+    environment:
+      <<: *api-env
+      ConnectionStrings__Database: Server=sqlserver;Database=FinTech_Transactions;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5003:8080"
+
+  notifications-api:
+    <<: *api-common
+    build:
+      context: .
+      dockerfile: src/Services/Notifications/FinTech.Notifications.API/Dockerfile
+    image: fintech/notifications-api:dev
+    container_name: fintech-notifications-api
+    environment:
+      <<: *api-env
+      ConnectionStrings__Database: Server=sqlserver;Database=FinTech_Notifications;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5004:8080"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: src/Gateway/FinTech.Gateway/Dockerfile
+    image: fintech/gateway:dev
+    container_name: fintech-gateway
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "5000:8080"
+    healthcheck: *api-healthcheck
+    depends_on:
+      identity-api:
+        condition: service_healthy
+      accounts-api:
+        condition: service_healthy
+      transactions-api:
+        condition: service_healthy
+      notifications-api:
+        condition: service_healthy
+
+volumes:
+  sqlserver-data:
+  rabbitmq-data:
+  redis-data:
+  seq-data:

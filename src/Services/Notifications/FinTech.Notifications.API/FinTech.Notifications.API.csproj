@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../FinTech.Notifications.Application/FinTech.Notifications.Application.csproj" />
+    <ProjectReference Include="../FinTech.Notifications.Infrastructure/FinTech.Notifications.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

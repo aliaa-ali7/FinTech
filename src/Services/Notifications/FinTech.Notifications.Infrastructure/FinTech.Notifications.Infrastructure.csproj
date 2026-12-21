@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../FinTech.Notifications.Application/FinTech.Notifications.Application.csproj" />
+  </ItemGroup>
+
+</Project>
