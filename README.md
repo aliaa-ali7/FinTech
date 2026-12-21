@@ -252,9 +252,10 @@ dotnet run   # http://localhost:5001/swagger
 | **2** | Identity service ✅ | Registration/login, JWT access + refresh tokens, ASP.NET Core Identity, roles & policies |
 | **3** | Accounts service | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
 | **4** | Transactions service | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
-| **5** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
-| **6** | Distributed workflows | Saga for cross-account transfers, compensation, retries & dead-letter queues |
-| **7** | Notifications service | Event-driven email/SMS (pluggable providers), templating, delivery tracking |
-| **8** | API Gateway & resilience | YARP routing, auth at the edge, rate limiting, Redis caching, Polly resilience |
-| **9** | Observability & testing | OpenTelemetry tracing/metrics, unit + integration tests with Testcontainers, architecture tests |
-| **10** | CI/CD & deployment | GitHub Actions (build, test, scan, push images), Kubernetes/Helm manifests, production hardening |
+| **5** | Angular frontend (v1) | Angular (latest), login/register with JWT + refresh token handling (HTTP interceptor), dashboard with accounts and balances, deposit/withdraw/transfer screens, transaction history. Calls the backend through the API Gateway. The frontend grows with each later phase |
+| **6** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
+| **7** | Distributed workflows | Saga for cross-account transfers, compensation, retries & dead-letter queues |
+| **8** | Notifications service | Event-driven email/SMS (pluggable providers), templating, delivery tracking |
+| **9** | API Gateway & resilience | YARP routing, auth at the edge, rate limiting, Redis caching, Polly resilience |
+| **10** | Observability & testing | OpenTelemetry tracing/metrics, unit + integration tests with Testcontainers, architecture tests |
+| **11** | CI/CD & deployment | GitHub Actions (build, test, scan, push images), Kubernetes/Helm manifests, production hardening |
