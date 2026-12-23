@@ -16,12 +16,12 @@ COPY src/Services/Transactions/FinTech.Transactions.Domain/FinTech.Transactions.
 COPY src/Services/Transactions/FinTech.Transactions.Application/FinTech.Transactions.Application.csproj src/Services/Transactions/FinTech.Transactions.Application/
 COPY src/Services/Transactions/FinTech.Transactions.Infrastructure/FinTech.Transactions.Infrastructure.csproj src/Services/Transactions/FinTech.Transactions.Infrastructure/
 COPY src/Services/Transactions/FinTech.Transactions.API/FinTech.Transactions.API.csproj src/Services/Transactions/FinTech.Transactions.API/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/Services/Transactions/FinTech.Transactions.API/FinTech.Transactions.API.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/Services/Transactions/FinTech.Transactions.API/FinTech.Transactions.API.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Services/Transactions/ src/Services/Transactions/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/Services/Transactions/FinTech.Transactions.API/FinTech.Transactions.API.csproj \
-    -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/Services/Transactions/FinTech.Transactions.API/FinTech.Transactions.API.csproj \
+    -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 # ---------- runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

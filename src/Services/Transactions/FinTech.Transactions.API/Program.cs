@@ -1,6 +1,7 @@
 using FinTech.BuildingBlocks.Application;
 using FinTech.BuildingBlocks.Web;
 using FinTech.BuildingBlocks.Web.Authentication;
+using FinTech.BuildingBlocks.Web.Startup;
 using FinTech.Transactions.API.Endpoints;
 using FinTech.Transactions.Infrastructure;
 using ApplicationAssembly = FinTech.Transactions.Application.AssemblyReference;
@@ -27,7 +28,7 @@ if (app.Environment.IsDevelopment())
         options.RoutePrefix = "swagger";
     });
 
-    await app.Services.MigrateTransactionsDatabaseAsync();
+    await app.RetryOnStartupAsync("Transactions database migration", app.Services.MigrateTransactionsDatabaseAsync);
 }
 
 app.MapTransactionEndpoints();

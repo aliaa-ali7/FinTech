@@ -16,12 +16,12 @@ COPY src/Services/Identity/FinTech.Identity.Domain/FinTech.Identity.Domain.cspro
 COPY src/Services/Identity/FinTech.Identity.Application/FinTech.Identity.Application.csproj src/Services/Identity/FinTech.Identity.Application/
 COPY src/Services/Identity/FinTech.Identity.Infrastructure/FinTech.Identity.Infrastructure.csproj src/Services/Identity/FinTech.Identity.Infrastructure/
 COPY src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj src/Services/Identity/FinTech.Identity.API/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Services/Identity/ src/Services/Identity/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj \
-    -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj \
+    -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 # ---------- runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

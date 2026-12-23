@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FinTech.BuildingBlocks.Application.Messaging;
+using FinTech.BuildingBlocks.Results;
 using FinTech.BuildingBlocks.Web.Authentication;
 using FinTech.BuildingBlocks.Web.ProblemMapping;
 using FinTech.Identity.Application.Abstractions;
@@ -28,22 +29,41 @@ internal static class AuthEndpoints
             .Produces<RegisterResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPost("/login", async (LoginCommand command, IDispatcher dispatcher, CancellationToken ct) =>
-                (await dispatcher.SendAsync(command, ct)).ToHttpResult())
-            .WithSummary("Exchange email and password for tokens")
-            .Produces<AuthTokens>()
+        group.MapPost("/login", async (
+                    LoginCommand command, IDispatcher dispatcher, HttpResponse response, CancellationToken ct) =>
+                (await dispatcher.SendAsync(command, ct)).ToHttpResult(tokens => Issue(response, tokens)))
+            .WithSummary("Exchange email and password for an access token; the refresh token is set as a cookie")
+            .Produces<AccessTokenResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
-        group.MapPost("/refresh", async (RefreshCommand command, IDispatcher dispatcher, CancellationToken ct) =>
-                (await dispatcher.SendAsync(command, ct)).ToHttpResult())
-            .WithSummary("Exchange a refresh token for new tokens (each refresh token works once)")
-            .Produces<AuthTokens>()
+        group.MapPost("/refresh", async (HttpContext http, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var result = RefreshTokenCookie.Read(http.Request) is { } refreshToken
+                    ? await dispatcher.SendAsync(new RefreshCommand(refreshToken), ct)
+                    : Result.Failure<AuthTokens>(AuthErrors.InvalidRefreshToken);
+
+                if (result.IsFailure)
+                {
+                    RefreshTokenCookie.Clear(http.Response);
+                }
+
+                return result.ToHttpResult(tokens => Issue(http.Response, tokens));
+            })
+            .WithSummary("Exchange the refresh token cookie for a new access token (each refresh token works once)")
+            .Produces<AccessTokenResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         // No access token needed: it may have expired already, and holding the refresh token is proof enough.
-        group.MapPost("/logout", async (LogoutCommand command, IDispatcher dispatcher, CancellationToken ct) =>
-                (await dispatcher.SendAsync(command, ct)).ToHttpResult())
-            .WithSummary("End the session of a refresh token")
+        group.MapPost("/logout", async (HttpContext http, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var refreshToken = RefreshTokenCookie.Read(http.Request);
+                RefreshTokenCookie.Clear(http.Response);
+
+                return refreshToken is null
+                    ? Results.NoContent()
+                    : (await dispatcher.SendAsync(new LogoutCommand(refreshToken), ct)).ToHttpResult();
+            })
+            .WithSummary("End the session of the refresh token cookie and remove the cookie")
             .Produces(StatusCodes.Status204NoContent);
 
         group.MapGet("/me", async (ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken ct) =>
@@ -57,5 +77,14 @@ internal static class AuthEndpoints
         return app;
     }
 
+    // The refresh token goes into the HttpOnly cookie only, never into the body that scripts can read.
+    private static IResult Issue(HttpResponse response, AuthTokens tokens)
+    {
+        RefreshTokenCookie.Write(response, tokens);
+        return Results.Ok(new AccessTokenResponse(tokens.AccessToken, tokens.AccessTokenExpiresAtUtc));
+    }
+
     internal sealed record RegisterResponse(Guid Id);
+
+    internal sealed record AccessTokenResponse(string AccessToken, DateTime AccessTokenExpiresAtUtc);
 }

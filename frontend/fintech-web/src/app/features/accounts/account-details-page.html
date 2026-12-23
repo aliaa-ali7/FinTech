@@ -1,0 +1,68 @@
+<a matButton routerLink="/dashboard" class="back"><mat-icon svgIcon="back" />All accounts</a>
+
+<app-error-alert [error]="error()" />
+
+@if (account(); as a) {
+  <mat-card appearance="outlined" class="summary">
+    <mat-card-content>
+      <div class="top">
+        <h1>{{ a.currency }} account</h1>
+        <app-status-badge [status]="a.status" />
+      </div>
+      <p class="balance">{{ a.balance | money: a.currency }}</p>
+      <div class="iban">
+        <span>{{ a.iban | iban }}</span>
+        <button matIconButton type="button" aria-label="Copy IBAN" title="Copy IBAN" (click)="copyIban(a.iban)">
+          <mat-icon svgIcon="copy" />
+        </button>
+      </div>
+    </mat-card-content>
+    @if (a.status === 'Active') {
+      <mat-card-actions class="actions">
+        <a matButton="tonal" routerLink="/deposit" [queryParams]="{ accountId: a.id }">Deposit</a>
+        <a matButton="tonal" routerLink="/withdraw" [queryParams]="{ accountId: a.id }">Withdraw</a>
+        <a matButton="filled" routerLink="/transfer" [queryParams]="{ accountId: a.id }">Transfer</a>
+      </mat-card-actions>
+    }
+  </mat-card>
+}
+
+<h2>History</h2>
+<mat-card appearance="outlined" class="history">
+  @if (loadingHistory()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (history(); as page) {
+    @if (page.totalCount === 0) {
+      <p class="empty">No transactions yet.</p>
+    } @else {
+      <ul class="rows">
+        @for (t of page.items; track t.id) {
+          <li class="row" [class.failed]="t.status === 'Failed'">
+            <div class="what">
+              <span class="title">{{ describe(t) }}</span>
+              <span class="when">{{ t.createdAtUtc | date: 'medium' }}</span>
+              @if (t.failureReason) {
+                <span class="reason">{{ t.failureReason }}</span>
+              }
+            </div>
+            <div class="right">
+              <span class="amount" [class.in]="isIncoming(t)">
+                {{ isIncoming(t) ? '+' : '−' }} {{ t.amount | money: t.currency }}
+              </span>
+              <app-status-badge [status]="t.status" />
+            </div>
+          </li>
+        }
+      </ul>
+      <mat-paginator
+        [length]="page.totalCount"
+        [pageIndex]="page.page - 1"
+        [pageSize]="pageSize"
+        [hidePageSize]="true"
+        (page)="onPage($event)"
+        aria-label="History pages"
+      />
+    }
+  }
+</mat-card>

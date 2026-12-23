@@ -1,0 +1,21 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.account.inactive { opacity: 0.75; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.currency { color: var(--mat-sys-on-surface-variant); font-weight: 500; }
+.balance { font: var(--mat-sys-headline-medium); margin: 12px 0 8px; }
+.iban {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface-variant);
+  word-break: break-all;
+}
+.empty { text-align: center; padding: 24px; }
+.loading { margin: 48px auto; }

@@ -10,12 +10,12 @@ COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/BuildingBlocks/FinTech.BuildingBlocks/FinTech.BuildingBlocks.csproj src/BuildingBlocks/FinTech.BuildingBlocks/
 COPY src/BuildingBlocks/FinTech.BuildingBlocks.Web/FinTech.BuildingBlocks.Web.csproj src/BuildingBlocks/FinTech.BuildingBlocks.Web/
 COPY src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj src/Gateway/FinTech.Gateway/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Gateway/ src/Gateway/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj \
-    -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/Gateway/FinTech.Gateway/FinTech.Gateway.csproj \
+    -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 # ---------- runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

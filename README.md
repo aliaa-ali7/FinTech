@@ -4,10 +4,10 @@ A microservices-based digital banking platform built with **.NET 10 (LTS)**, **C
 It is a portfolio project that shows how to design and run a distributed financial system in production style:
 identity, accounts, money movement and notifications as separate services that talk over asynchronous messaging.
 
-> **Status:** Phases 0 to 4 are done: the solution skeleton, the containers, the shared cross-cutting code
+> **Status:** Phases 0 to 5 are done: the solution skeleton, the containers, the shared cross-cutting code
 > (CQRS, validation, error handling, logging), the Identity service (registration, login, JWT), the Accounts
-> service (open, view, close and freeze accounts) and the Transactions service (deposit, withdraw, transfer) are in
-> place. See the [Roadmap](#roadmap).
+> service (open, view, close and freeze accounts), the Transactions service (deposit, withdraw, transfer), the API
+> gateway and the Angular web app are in place. See the [Roadmap](#roadmap).
 
 ## Tech stack
 
@@ -22,9 +22,10 @@ identity, accounts, money movement and notifications as separate services that t
 | CQRS               | In-house dispatcher (no MediatR)                    |
 | Validation         | FluentValidation                                    |
 | Logging            | Serilog + Seq (structured logs)                     |
-| API Gateway        | ASP.NET Core + YARP (added in a later phase)        |
+| API Gateway        | ASP.NET Core + YARP                                 |
+| Frontend           | Angular 22 (standalone components, signals), Angular Material, nginx |
 | Containers         | Docker, Docker Compose                              |
-| Testing            | xUnit v3                                            |
+| Testing            | xUnit v3 (backend), Vitest (frontend)               |
 
 ## Architecture
 
@@ -116,30 +117,43 @@ To follow one request in Seq, filter by `CorrelationId = '<value of the X-Correl
 Login returns two tokens: a short-lived **access token** (JWT, 15 minutes) that is sent with every request, and a
 **refresh token** (random string, 7 days) that is only used to get new tokens. A refresh token works **once**.
 
+The access token is in the response body. The refresh token is **only** in a cookie, never in the body:
+
+| Cookie `fintech_refresh` | Why |
+| ------------------------ | --- |
+| `HttpOnly` | page scripts cannot read it, so an XSS bug cannot steal it |
+| `Secure` | only sent over HTTPS (browsers treat `http://localhost` as secure) |
+| `SameSite=Strict` | other sites cannot make the browser send it (CSRF) |
+| `Path=/api/auth` | not sent with any other API call |
+| `Expires` | the refresh token's expiry, so it survives a browser restart |
+
+Login and refresh set it, refresh reads it (a token in the body is ignored), and logout and every failed refresh
+delete it.
+
 ```mermaid
 sequenceDiagram
-    actor C as Client
+    actor C as Browser
     participant I as Identity API
     participant DB as Identity DB
 
     C->>I: POST /api/auth/login (email, password)
     I->>DB: check password hash, count failures
     I->>DB: store SHA-256 of refresh token R1 (new family)
-    I-->>C: access token + R1
+    I-->>C: access token in the body, Set-Cookie R1
 
     C->>I: GET /api/auth/me (Bearer access token)
     Note over I: signature, issuer, audience and expiry<br/>are checked without a session lookup
     I-->>C: 200 profile
 
-    C->>I: POST /api/auth/refresh (R1)
+    C->>I: POST /api/auth/refresh (cookie R1, sent by the browser)
     I->>DB: revoke R1, store hash of R2 (same family)
-    I-->>C: new access token + R2
+    I-->>C: new access token, Set-Cookie R2
 
     rect rgba(255, 0, 0, 0.1)
     Note over C,DB: R1 is used a second time: it was probably stolen
-    C->>I: POST /api/auth/refresh (R1)
+    C->>I: POST /api/auth/refresh (cookie R1)
     I->>DB: revoke the whole family (R2 too)
-    I-->>C: 401, log in again
+    I-->>C: 401, cookie deleted, log in again
     end
 ```
 
@@ -351,7 +365,12 @@ Server stops simultaneous requests from passing the check together.
 
 **Internal endpoints.** `/internal/accounts/*` in the Accounts API is only for other services: it needs the
 `X-Internal-Api-Key` header (`INTERNAL_API_KEY` in `.env`), does not accept user tokens, is hidden from Swagger and
-must never be routed by the gateway.
+is not routed by the gateway.
+
+**Row locks.** An internal money operation locks its account rows (`UPDLOCK`, in a fixed id order, so two opposite
+transfers cannot deadlock) for the whole database transaction. Under load this makes requests on a busy account wait
+in line instead of failing optimistic-concurrency retries. If the daily-limit lock cannot be taken within 5 seconds,
+the API answers 503 `Transaction.AccountBusy` ("try again").
 
 **Known limit.** Nothing resolves Pending transactions yet. That comes with the saga in Phase 7; until then the
 `OperationId` makes it safe to send the operation again.
@@ -361,6 +380,65 @@ curl -X POST http://localhost:5003/api/transactions/deposit -H "Authorization: B
      -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" \
      -d '{"accountId":"<ACCOUNT_ID>","amount":1000}'
 ```
+
+### API Gateway
+
+The gateway (`src/Gateway`, YARP) is the single public entry point for the web app. Routes live in the
+`ReverseProxy` section of `appsettings.json`; Docker Compose points the clusters at the containers.
+
+| Path | Service |
+| ---- | ------- |
+| `/api/auth/**` | Identity |
+| `/api/accounts/**` | Accounts |
+| `/api/transactions/**` | Transactions |
+| anything else, including `/internal/**` and the services' Swagger | 404 (no route) |
+
+It keeps the service defaults: it reuses or creates the `X-Correlation-ID`, forwards it to the service, and logs the
+request to Seq. The path is passed on unchanged, so the refresh cookie's `Path=/api/auth` matches at every hop.
+
+### Frontend
+
+`frontend/fintech-web` is an Angular 22 app: standalone components, signals, the `@if`/`@for` control flow, every
+page lazy-loaded, strict TypeScript and strict templates, Angular Material with a custom theme and no external
+fonts or CDNs. Pages: login, register, dashboard (account cards with balance, status and a copyable IBAN), open
+account, account details with paginated history, and deposit / withdraw / transfer forms with a confirmation dialog.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Angular app
+    participant G as nginx / dev proxy → Gateway
+    participant I as Identity API
+
+    U->>W: opens or reloads the app
+    W->>G: POST /api/auth/refresh (cookie, if any)
+    alt valid cookie
+        G-->>W: access token (kept in a signal, memory only)
+    else no cookie or expired
+        G-->>W: 401, show the login page
+    end
+
+    U->>W: three pages call the API at once, token expired
+    W->>G: 3 requests with Bearer token
+    G-->>W: 401, 401, 401
+    W->>G: ONE POST /api/auth/refresh (the others wait for it)
+    G->>I: rotate the refresh token
+    I-->>W: new access token, Set-Cookie
+    W->>G: the 3 requests again, new token
+    Note over W: if the refresh fails: forget the token, go to login
+```
+
+| Concern | How it works |
+| ------- | ------------ |
+| **Tokens** | The access token is only in memory (`AuthService`, a signal). Nothing goes to `localStorage` or `sessionStorage`. The refresh token is the HttpOnly cookie, which scripts cannot read. |
+| **Silent refresh** | An app initializer calls refresh before the first navigation, so a reload keeps the user logged in. |
+| **Interceptor** | Adds the Bearer token to `/api/*`. On 401 it runs one shared refresh, then repeats the request once. A request that was sent with an older token just uses the newer one. Auth endpoints are never retried. |
+| **Several tabs** | Tabs share the cookie. The [Web Locks API](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) makes them refresh one after the other, so no tab sends an already used refresh token (which would end the session as token reuse). |
+| **Idempotency** | A money form creates an `Idempotency-Key` (`crypto.randomUUID()`) per submit. If the outcome is unknown (no connection, timeout, 5xx) and the user sends the same details again, the same key is reused, so the money moves at most once. After a final answer (2xx or 4xx) the next submit gets a new key. The button is disabled while a request runs. |
+| **Errors** | `toFriendlyError` turns ProblemDetails into a message by `errorCode` (falling back to the status) and shows the `correlationId`, which the user can copy for support. |
+| **Money** | Amounts are formatted with `Intl.NumberFormat` and the currency. The browser never calculates balances. |
+| **Same origin** | The browser only talks to its own origin: `ng serve` proxies `/api` to the gateway (`proxy.conf.json`), and in Docker nginx does. So no CORS is needed and the `SameSite=Strict` cookie is sent. |
+| **nginx** | Serves the built app (SPA fallback to `index.html`, hashed files cached for a year), proxies `/api/` to the gateway, and sets a strict Content-Security-Policy and other security headers. It runs as a non-root user. |
 
 ## Solution structure
 
@@ -377,7 +455,9 @@ FinTech.sln
 │   │   ├── Transactions/                    # FinTech.Transactions.{...}
 │   │   └── Notifications/                   # FinTech.Notifications.{...}
 │   └── Gateway/
-│       └── FinTech.Gateway/                 # API gateway (YARP later)
+│       └── FinTech.Gateway/                 # API gateway (YARP routes in appsettings.json)
+├── frontend/
+│   └── fintech-web/                         # Angular app, Dockerfile (node → nginx), nginx.conf
 ├── tests/
 │   ├── FinTech.BuildingBlocks.Tests/        # dispatcher, validation, error mapping, middleware
 │   └── FinTech.{Service}.Tests/             # one xUnit project per service
@@ -393,6 +473,7 @@ FinTech.sln
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin)
+- [Node.js](https://nodejs.org) 22.22+, 24.15+ or 26+ (only to run the frontend outside Docker)
 
 ### Run everything with Docker
 
@@ -406,7 +487,8 @@ docker compose ps           # wait until every container shows "healthy"
 
 | Service             | URL                                   |
 | ------------------- | ------------------------------------- |
-| Gateway             | http://localhost:5000/health          |
+| **Web app**         | **http://localhost:4200**             |
+| Gateway             | http://localhost:5000 (`/api/...`, `/health`) |
 | Identity API        | http://localhost:5001/swagger         |
 | Accounts API        | http://localhost:5002/swagger         |
 | Transactions API    | http://localhost:5003/swagger         |
@@ -416,7 +498,12 @@ docker compose ps           # wait until every container shows "healthy"
 | SQL Server          | `localhost,1434` (`sa` / `MSSQL_SA_PASSWORD`) |
 | Redis               | `localhost:6379` (password `REDIS_PASSWORD`) |
 
-Every API exposes `GET /health`. Docker Compose uses it for container health checks.
+Every API exposes `GET /health` (the web container `/healthz`). Docker Compose uses it for container health checks.
+
+The Dockerfiles use BuildKit cache mounts for NuGet and npm packages, so packages are downloaded once and reused by
+later builds. The mounts use `sharing=locked`: images that build in parallel take turns, because two restores writing
+the same package into one cache at the same time can break each other. If a build ever fails with missing packages after `docker builder prune`, run
+`docker compose build --no-cache` once.
 
 Stop the stack with `docker compose down` (add `-v` to also delete the data volumes).
 
@@ -424,10 +511,32 @@ Stop the stack with `docker compose down` (add `-v` to also delete the data volu
 
 1. Open http://localhost:5001/swagger.
 2. `POST /api/auth/register` with an email, a password such as `Passw0rd!`, a first name and a last name.
-3. `POST /api/auth/login` with the same email and password. Copy the `accessToken` from the response.
+3. `POST /api/auth/login` with the same email and password. Copy the `accessToken` from the response. The browser
+   stores the refresh token cookie.
 4. Click **Authorize**, paste the token (without the word `Bearer`) and confirm.
 5. `GET /api/auth/me` now returns your profile. Without the token it returns 401.
-6. `POST /api/auth/refresh` with the `refreshToken`. Send the same one again: it returns 401, and the session is over.
+6. `POST /api/auth/refresh` (no body: the browser sends the cookie) returns a new access token and a new cookie.
+7. `POST /api/auth/logout` ends the session and deletes the cookie; refresh then returns 401.
+
+### Run the frontend
+
+With Docker the app is the `web` container: http://localhost:4200 (nginx serves the app and proxies `/api` to the
+gateway).
+
+For development with live reload, run the backend in Docker without the `web` container (it uses the same port), then
+start the Angular dev server. It proxies `/api` to the gateway at http://localhost:5000 (`proxy.conf.json`):
+
+```bash
+docker compose up -d --build          # then: docker compose stop web
+cd frontend/fintech-web
+npm ci
+npm start                             # http://localhost:4200
+npm test -- --watch=false             # unit tests (Vitest)
+npm run build                         # production build in dist/
+```
+
+Open the app as `http://localhost:4200`. The refresh cookie is `Secure`, and browsers only accept that over plain
+HTTP for `localhost`, so from another address (a LAN IP) the session would not survive a reload unless HTTPS is used.
 
 ### Run locally without Docker
 
@@ -466,7 +575,7 @@ The Accounts and Transactions APIs work the same way with their own database nam
 | **2** | Identity service ✅ | Registration/login, JWT access + refresh tokens, ASP.NET Core Identity, roles & policies |
 | **3** | Accounts service ✅ | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
 | **4** | Transactions service ✅ | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
-| **5** | Angular frontend (v1) | Angular (latest), login/register with JWT + refresh token handling (HTTP interceptor), dashboard with accounts and balances, deposit/withdraw/transfer screens, transaction history. Calls the backend through the API Gateway (basic YARP routing and CORS added here). The frontend grows with each later phase |
+| **5** | Angular frontend (v1) ✅ | Angular 22 + Material, login/register, access token in memory + HttpOnly refresh cookie, single-refresh HTTP interceptor, silent refresh on reload, dashboard, account history, deposit/withdraw/transfer with Idempotency-Key and confirmation. YARP gateway routing; nginx and the dev proxy keep one origin (no CORS). The frontend grows with each later phase |
 | **6** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
 | **7** | Distributed workflows | Saga for cross-account transfers, compensation, retries & dead-letter queues |
 | **8** | Notifications service | Event-driven email/SMS (pluggable providers), templating, delivery tracking |

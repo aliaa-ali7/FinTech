@@ -1,0 +1,64 @@
+<h1>{{ text().title }}</h1>
+
+<mat-card appearance="outlined" class="card">
+  @if (busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  <mat-card-content>
+    <app-error-alert [error]="error()" />
+    @if (retryHint()) {
+      <p class="hint">We did not get an answer. Pressing the button again with the same details is safe: it will not be done twice.</p>
+    }
+    @if (pending(); as p) {
+      <p class="pending">
+        We received your request for {{ p.amount | money: p.currency }}, but it is not confirmed yet.
+        Please check the account history in a moment instead of sending it again.
+      </p>
+    }
+
+    @if (accounts(); as list) {
+      @if (list.length === 0) {
+        <p>You need an active account first. <a routerLink="/accounts/new">Open an account</a></p>
+      } @else {
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ action() === 'deposit' ? 'To account' : 'From account' }}</mat-label>
+            <mat-select formControlName="accountId">
+              @for (account of list; track account.id) {
+                <mat-option [value]="account.id">
+                  {{ account.currency }} · {{ account.balance | money: account.currency }}
+                </mat-option>
+              }
+            </mat-select>
+            @if (selected(); as s) {
+              <mat-hint>{{ s.iban | iban }}</mat-hint>
+            }
+            <mat-error>Choose an account.</mat-error>
+          </mat-form-field>
+
+          @if (action() === 'transfer') {
+            <mat-form-field appearance="outline">
+              <mat-label>Recipient IBAN</mat-label>
+              <input matInput formControlName="destinationIban" autocomplete="off" spellcheck="false" placeholder="EG00 0000 0000 ..." />
+              <mat-error>Enter a valid IBAN (for example EG followed by 27 digits).</mat-error>
+            </mat-form-field>
+          }
+
+          <mat-form-field appearance="outline">
+            <mat-label>Amount</mat-label>
+            <input matInput formControlName="amount" inputmode="decimal" autocomplete="off" />
+            @if (selected(); as s) {
+              <span matTextSuffix>{{ s.currency }}</span>
+            }
+            <mat-error>Enter an amount above zero with at most 2 decimals.</mat-error>
+          </mat-form-field>
+
+          <div class="buttons">
+            <a matButton routerLink="/dashboard">Cancel</a>
+            <button matButton="filled" type="submit" [disabled]="busy()">{{ text().verb }}</button>
+          </div>
+        </form>
+      }
+    }
+  </mat-card-content>
+</mat-card>

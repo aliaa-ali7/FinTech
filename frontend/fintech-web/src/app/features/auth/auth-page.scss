@@ -1,0 +1,13 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.auth-card { width: min(440px, 100%); overflow: hidden; }
+form { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.submit { margin-top: 12px; height: 48px; }
+@media (max-width: 480px) {
+  .row { grid-template-columns: 1fr; gap: 0; }
+}

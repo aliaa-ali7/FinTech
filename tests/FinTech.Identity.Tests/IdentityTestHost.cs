@@ -30,27 +30,47 @@ internal sealed class IdentityTestHost : IAsyncDisposable
 
     private IdentityTestHost()
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Jwt:Issuer"] = "test-issuer",
-            ["Jwt:Audience"] = "test-audience",
-            ["Jwt:SigningKey"] = SigningKey,
-            ["AuthTokens:AccessTokenMinutes"] = "15",
-            ["AuthTokens:RefreshTokenDays"] = "7",
-        }).Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(Settings).Build();
 
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddSingleton<TimeProvider>(Clock);
         services.AddLogging();
-        services.AddCqrs(ApplicationAssembly.Assembly);
-        services.AddIdentityInfrastructure(configuration);
         services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.SectionName);
-
-        services.RemoveAll<IDbContextOptionsConfiguration<AppIdentityDbContext>>();
-        services.AddDbContext<AppIdentityDbContext>(options => options.UseSqlite(_connection));
+        AddIdentityServices(services, configuration, _connection, Clock);
 
         _provider = services.BuildServiceProvider(validateScopes: true);
+    }
+
+    public static IReadOnlyDictionary<string, string?> Settings { get; } = new Dictionary<string, string?>
+    {
+        ["Jwt:Issuer"] = "test-issuer",
+        ["Jwt:Audience"] = "test-audience",
+        ["Jwt:SigningKey"] = SigningKey,
+        ["AuthTokens:AccessTokenMinutes"] = "15",
+        ["AuthTokens:RefreshTokenDays"] = "7",
+    };
+
+    /// <summary>The service's own registrations, with SQLite and the test clock. Also used by the HTTP tests.</summary>
+    public static void AddIdentityServices(
+        IServiceCollection services, IConfiguration configuration, SqliteConnection connection, TimeProvider clock)
+    {
+        services.AddSingleton(clock);
+        services.AddCqrs(ApplicationAssembly.Assembly);
+        services.AddIdentityInfrastructure(configuration);
+
+        services.RemoveAll<IDbContextOptionsConfiguration<AppIdentityDbContext>>();
+        services.AddDbContext<AppIdentityDbContext>(options => options.UseSqlite(connection));
+    }
+
+    /// <summary>Creates the schema and the roles, as the service does at startup.</summary>
+    public static async Task CreateDatabaseAsync(IServiceProvider provider)
+    {
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AppIdentityDbContext>().Database.EnsureCreatedAsync();
+        }
+
+        await provider.InitializeIdentityDatabaseAsync(applyMigrations: false);
     }
 
     public TestClock Clock { get; } = new();
@@ -59,9 +79,7 @@ internal sealed class IdentityTestHost : IAsyncDisposable
     {
         var host = new IdentityTestHost();
         await host._connection.OpenAsync();
-        await host.InScopeAsync(services =>
-            services.GetRequiredService<AppIdentityDbContext>().Database.EnsureCreatedAsync());
-        await host._provider.InitializeIdentityDatabaseAsync(applyMigrations: false);
+        await CreateDatabaseAsync(host._provider);
         return host;
     }
 

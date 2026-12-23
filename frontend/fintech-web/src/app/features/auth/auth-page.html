@@ -1,0 +1,66 @@
+<main class="auth">
+  <mat-card appearance="outlined" class="auth-card">
+    @if (busy()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    <mat-card-header>
+      <mat-card-title>{{ mode === 'login' ? 'Welcome back' : 'Create your account' }}</mat-card-title>
+      <mat-card-subtitle>FinTech online banking</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <app-error-alert [error]="error()" />
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        @if (mode === 'register') {
+          <div class="row">
+            <mat-form-field appearance="outline">
+              <mat-label>First name</mat-label>
+              <input matInput formControlName="firstName" autocomplete="given-name" />
+              <mat-error>Enter your first name.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Last name</mat-label>
+              <input matInput formControlName="lastName" autocomplete="family-name" />
+              <mat-error>Enter your last name.</mat-error>
+            </mat-form-field>
+          </div>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" formControlName="email" autocomplete="email" />
+          <mat-error>Enter a valid email address.</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="password"
+            [autocomplete]="mode === 'login' ? 'current-password' : 'new-password'"
+          />
+          @if (mode === 'register') {
+            <mat-hint>8+ characters with upper and lower case, a digit and a symbol.</mat-hint>
+          }
+          <mat-error>
+            {{ mode === 'register' ? '8+ characters with upper and lower case, a digit and a symbol.' : 'Enter your password.' }}
+          </mat-error>
+        </mat-form-field>
+
+        <button matButton="filled" type="submit" class="submit" [disabled]="busy()">
+          {{ mode === 'login' ? 'Log in' : 'Create account' }}
+        </button>
+      </form>
+    </mat-card-content>
+
+    <mat-card-actions align="end">
+      @if (mode === 'login') {
+        <a matButton routerLink="/register">New here? Create an account</a>
+      } @else {
+        <a matButton routerLink="/login">Already have an account? Log in</a>
+      }
+    </mat-card-actions>
+  </mat-card>
+</main>

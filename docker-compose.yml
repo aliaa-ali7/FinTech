@@ -10,7 +10,12 @@ x-api-healthcheck: &api-healthcheck
   retries: 5
   start_period: 15s
 
+# init: Docker's tiny init (tini) runs as PID 1 and starts dotnet as its child.
+# It passes stop signals on and reaps zombie processes. Without it dotnet is
+# PID 1, the kernel ignores SIGABRT for it, and a crash that should exit with
+# 134 (abort) ends in a segfault (139) instead, which looks like corruption.
 x-api-common: &api-common
+  init: true
   restart: unless-stopped
   healthcheck: *api-healthcheck
   depends_on:
@@ -47,12 +52,17 @@ services:
       - "1434:1433"   # host 1434 avoids clashing with a local SQL Server
     volumes:
       - sqlserver-data:/var/opt/mssql
+    # Healthy = accepts logins AND startup recovery has finished. After every
+    # start SQL Server runs upgrade/recovery scripts for a minute or two; during
+    # that time 'SELECT 1' on master already works but user databases cannot be
+    # opened, so the APIs' startup migrations would crash. The errorlog is
+    # recycled on each start, so the marker only appears once this run is ready.
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      test: ["CMD-SHELL", "grep -q 'Recovery is complete' /var/opt/mssql/log/errorlog && /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 240s
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -176,10 +186,14 @@ services:
       dockerfile: src/Gateway/FinTech.Gateway/Dockerfile
     image: fintech/gateway:dev
     container_name: fintech-gateway
+    init: true   # see x-api-common
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Seq__ServerUrl: http://seq:5341
+      ReverseProxy__Clusters__identity__Destinations__primary__Address: http://identity-api:8080
+      ReverseProxy__Clusters__accounts__Destinations__primary__Address: http://accounts-api:8080
+      ReverseProxy__Clusters__transactions__Destinations__primary__Address: http://transactions-api:8080
     ports:
       - "5000:8080"
     healthcheck: *api-healthcheck
@@ -193,6 +207,28 @@ services:
       transactions-api:
         condition: service_healthy
       notifications-api:
+        condition: service_healthy
+
+  # -------------------------------------------------------------------------
+  # Frontend
+  # -------------------------------------------------------------------------
+  web:
+    build:
+      context: frontend/fintech-web
+    image: fintech/web:dev
+    container_name: fintech-web
+    restart: unless-stopped
+    ports:
+      - "4200:8080"   # nginx: the Angular app, and /api proxied to the gateway
+    healthcheck:
+      # 127.0.0.1, not localhost: in Alpine localhost can resolve to ::1, where nginx does not listen.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    depends_on:
+      gateway:
         condition: service_healthy
 
 volumes:

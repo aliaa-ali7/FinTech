@@ -1,6 +1,7 @@
 using FinTech.BuildingBlocks.Application;
 using FinTech.BuildingBlocks.Web;
 using FinTech.BuildingBlocks.Web.Authentication;
+using FinTech.BuildingBlocks.Web.Startup;
 using FinTech.Identity.API.Endpoints;
 using FinTech.Identity.Infrastructure;
 using FinTech.Identity.Infrastructure.Persistence;
@@ -31,6 +32,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapAuthEndpoints();
 
-await app.Services.InitializeIdentityDatabaseAsync(applyMigrations: app.Environment.IsDevelopment());
+await app.RetryOnStartupAsync(
+    "Identity database initialization",
+    ct => app.Services.InitializeIdentityDatabaseAsync(applyMigrations: app.Environment.IsDevelopment(), ct));
 
 app.Run();

@@ -1,0 +1,53 @@
+<header class="page-header">
+  <h1>Your accounts</h1>
+  <div class="actions">
+    <a matButton="tonal" routerLink="/deposit">Deposit</a>
+    <a matButton="tonal" routerLink="/withdraw">Withdraw</a>
+    <a matButton="tonal" routerLink="/transfer">Transfer</a>
+    <a matButton="filled" routerLink="/accounts/new"><mat-icon svgIcon="add" />Open account</a>
+  </div>
+</header>
+
+<app-error-alert [error]="error()" />
+
+@if (accounts(); as list) {
+  @if (list.length === 0) {
+    <mat-card appearance="outlined" class="empty">
+      <mat-card-content>
+        <p>You have no accounts yet.</p>
+        <a matButton="filled" routerLink="/accounts/new">Open your first account</a>
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <section class="grid">
+      @for (account of list; track account.id) {
+        <mat-card appearance="outlined" class="account" [class.inactive]="account.status !== 'Active'">
+          <mat-card-content>
+            <div class="top">
+              <span class="currency">{{ account.currency }} account</span>
+              <app-status-badge [status]="account.status" />
+            </div>
+            <p class="balance">{{ account.balance | money: account.currency }}</p>
+            <div class="iban">
+              <span>{{ account.iban | iban }}</span>
+              <button
+                matIconButton
+                type="button"
+                aria-label="Copy IBAN"
+                title="Copy IBAN"
+                (click)="copyIban(account.iban)"
+              >
+                <mat-icon svgIcon="copy" />
+              </button>
+            </div>
+          </mat-card-content>
+          <mat-card-actions align="end">
+            <a matButton [routerLink]="['/accounts', account.id]">Details and history</a>
+          </mat-card-actions>
+        </mat-card>
+      }
+    </section>
+  }
+} @else if (!error()) {
+  <mat-spinner diameter="40" class="loading" />
+}

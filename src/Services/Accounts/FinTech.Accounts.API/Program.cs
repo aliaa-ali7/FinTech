@@ -3,6 +3,7 @@ using FinTech.Accounts.Infrastructure;
 using FinTech.BuildingBlocks.Application;
 using FinTech.BuildingBlocks.Web;
 using FinTech.BuildingBlocks.Web.Authentication;
+using FinTech.BuildingBlocks.Web.Startup;
 using ApplicationAssembly = FinTech.Accounts.Application.AssemblyReference;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,7 +29,7 @@ if (app.Environment.IsDevelopment())
         options.RoutePrefix = "swagger";
     });
 
-    await app.Services.MigrateAccountsDatabaseAsync();
+    await app.RetryOnStartupAsync("Accounts database migration", app.Services.MigrateAccountsDatabaseAsync);
 }
 
 app.MapAccountEndpoints();

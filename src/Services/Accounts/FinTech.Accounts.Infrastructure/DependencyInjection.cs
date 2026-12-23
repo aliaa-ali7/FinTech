@@ -23,9 +23,10 @@ public static class DependencyInjection
     }
 
     /// <summary>For Development only. Elsewhere, migrations belong in the deployment.</summary>
-    public static async Task MigrateAccountsDatabaseAsync(this IServiceProvider services)
+    public static async Task MigrateAccountsDatabaseAsync(
+        this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<AccountsDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<AccountsDbContext>().Database.MigrateAsync(cancellationToken);
     }
 }
