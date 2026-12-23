@@ -1,7 +1,6 @@
-using FinTech.BuildingBlocks.Domain;
 using FinTech.BuildingBlocks.Results;
 
-namespace FinTech.Accounts.Domain;
+namespace FinTech.BuildingBlocks.Domain;
 
 /// <summary>
 /// An amount in a currency. Never negative, and amounts of different currencies cannot be mixed.
@@ -12,8 +11,7 @@ public sealed class Money : ValueObject
     public const int MaxDecimalPlaces = 4;
     public const decimal MaxAmount = 999_999_999_999_999.9999m;
 
-    // For amounts that are known to be valid.
-    internal Money(decimal amount, Currency currency)
+    private Money(decimal amount, Currency currency)
     {
         Amount = amount;
         Currency = currency;
@@ -29,22 +27,22 @@ public sealed class Money : ValueObject
     {
         if (amount < 0)
         {
-            return AccountErrors.NegativeAmount;
+            return MoneyErrors.Negative;
         }
 
         if (amount > MaxAmount || decimal.Round(amount, MaxDecimalPlaces) != amount)
         {
-            return AccountErrors.AmountOutOfRange;
+            return MoneyErrors.OutOfRange;
         }
 
         return new Money(amount, currency);
     }
 
     public Result<Money> Add(Money other) =>
-        Currency == other.Currency ? Create(Amount + other.Amount, Currency) : AccountErrors.CurrencyMismatch;
+        Currency == other.Currency ? Create(Amount + other.Amount, Currency) : MoneyErrors.CurrencyMismatch;
 
     public Result<Money> Subtract(Money other) =>
-        Currency == other.Currency ? Create(Amount - other.Amount, Currency) : AccountErrors.CurrencyMismatch;
+        Currency == other.Currency ? Create(Amount - other.Amount, Currency) : MoneyErrors.CurrencyMismatch;
 
     public override string ToString() => $"{Amount} {Currency}";
 

@@ -16,6 +16,7 @@ public static class ServiceDefaultsExtensions
     public static WebApplicationBuilder AddServiceDefaults(this WebApplicationBuilder builder)
     {
         builder.AddStructuredLogging();
+        builder.Services.AddCorrelationIdForwarding();
         builder.Services.AddGlobalErrorHandling();
         builder.Services.AddHealthChecks();
 

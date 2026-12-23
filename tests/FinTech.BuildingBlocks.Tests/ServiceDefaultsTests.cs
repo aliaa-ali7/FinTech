@@ -25,6 +25,7 @@ public sealed class ServiceDefaultsTests
     [InlineData(ErrorType.Forbidden, HttpStatusCode.Forbidden)]
     [InlineData(ErrorType.NotFound, HttpStatusCode.NotFound)]
     [InlineData(ErrorType.Conflict, HttpStatusCode.Conflict)]
+    [InlineData(ErrorType.Unavailable, HttpStatusCode.ServiceUnavailable)]
     [InlineData(ErrorType.Failure, HttpStatusCode.InternalServerError)]
     public async Task Failed_result_becomes_problem_details(ErrorType type, HttpStatusCode expected)
     {

@@ -4,9 +4,10 @@ A microservices-based digital banking platform built with **.NET 10 (LTS)**, **C
 It is a portfolio project that shows how to design and run a distributed financial system in production style:
 identity, accounts, money movement and notifications as separate services that talk over asynchronous messaging.
 
-> **Status:** Phases 0 to 3 are done: the solution skeleton, the containers, the shared cross-cutting code
-> (CQRS, validation, error handling, logging), the Identity service (registration, login, JWT) and the Accounts
-> service (open, view, close and freeze accounts) are in place. See the [Roadmap](#roadmap).
+> **Status:** Phases 0 to 4 are done: the solution skeleton, the containers, the shared cross-cutting code
+> (CQRS, validation, error handling, logging), the Identity service (registration, login, JWT), the Accounts
+> service (open, view, close and freeze accounts) and the Transactions service (deposit, withdraw, transfer) are in
+> place. See the [Roadmap](#roadmap).
 
 ## Tech stack
 
@@ -102,9 +103,9 @@ flowchart LR
 | ------- | ------------ |
 | **CQRS** | `ICommand`, `ICommand<T>` and `IQuery<T>` each have one handler, found by assembly scanning (`AddCqrs`). Handlers return `Result` / `Result<T>`. |
 | **Validation** | FluentValidation validators run before the handler. A failure returns a `Validation` error; nothing is thrown. |
-| **Expected errors** | `result.ToHttpResult()` maps `ErrorType` to 400, 401, 403, 404, 409 or 500 as [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) with an `errorCode`. |
+| **Expected errors** | `result.ToHttpResult()` maps `ErrorType` to 400, 401, 403, 404, 409, 500 or 503 as [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) with an `errorCode`. |
 | **Unexpected errors** | A global `IExceptionHandler` logs the exception and returns a ProblemDetails 500. Exception details are included in Development only. |
-| **Correlation ID** | `X-Correlation-ID` is reused or created per request, added to every log entry and ProblemDetails, and returned in the response. |
+| **Correlation ID** | `X-Correlation-ID` is reused or created per request, added to every log entry and ProblemDetails, forwarded on calls to other services, and returned in the response. |
 | **Logging** | Serilog writes to the console and Seq (`Seq:ServerUrl`), enriched with `ServiceName`, `Environment` and `CorrelationId`. |
 
 All hosts get the web concerns through two calls: `builder.AddServiceDefaults()` and `app.UseServiceDefaults()`.
@@ -228,7 +229,7 @@ Rules of the aggregate:
 | `POST /api/accounts/{id}/close` | owner | 204, 404 or 409 |
 | `POST /api/accounts/{id}/freeze`, `/unfreeze` | admin | 204, 403, 404 or 409 |
 
-There is no endpoint to change a balance: that will only happen through the Transactions service (Phase 4).
+Customers have no endpoint to change a balance here: that only happens through the [Transactions](#transactions) service.
 
 Example: opening an account.
 
@@ -273,13 +274,101 @@ SELECT u.Id, r.Id FROM AspNetUsers u CROSS JOIN AspNetRoles r
 WHERE u.Email = 'you@example.com' AND r.Name = 'Admin';
 ```
 
+### Transactions
+
+Deposits, withdrawals and transfers. This service records **what happened and why**; the Accounts service stays the
+only owner of balances.
+
+| Endpoint | Body | Result |
+| -------- | ---- | ------ |
+| `POST /api/transactions/deposit` | `accountId`, `amount` | 201 completed, 202 pending, 409 failed |
+| `POST /api/transactions/withdraw` | `accountId`, `amount` | same |
+| `POST /api/transactions/transfer` | `sourceAccountId`, `destinationIban`, `amount` | same |
+| `GET /api/transactions?accountId=&page=1&pageSize=20` | | my transactions, newest first |
+| `GET /api/transactions/{id}` | | 200, or 404 |
+
+All endpoints need a token, and all POST endpoints need an `Idempotency-Key` header. An account that belongs to
+someone else returns 404, like one that does not exist. The recipient of a transfer sees it once it is completed.
+
+A transfer:
+
+```mermaid
+sequenceDiagram
+    actor C as Client
+    participant T as Transactions API
+    participant TDB as Transactions DB
+    participant A as Accounts API
+    participant ADB as Accounts DB
+
+    C->>T: POST /transfer + Bearer token + Idempotency-Key
+    T->>TDB: key already used?
+    alt same key, same body
+        T-->>C: the original response, nothing runs again
+    else same key, different body
+        T-->>C: 409
+    else new key
+        T->>A: look up both accounts (internal API key)
+        A-->>T: owner and currency
+        Note over T: source is mine? same currency?<br/>different accounts? within the daily limit?
+        T->>TDB: save as Pending
+        T->>A: POST /internal/accounts/transfer (OperationId = transaction id)
+        rect rgba(0, 128, 255, 0.1)
+        Note over A,ADB: one database transaction
+        A->>ADB: debit source, credit destination, store OperationId
+        end
+        alt done
+            A-->>T: 204
+            T->>TDB: Completed + two ledger entries
+            T-->>C: 201
+        else refused (e.g. balance too low)
+            A-->>T: 409
+            T->>TDB: Failed + reason
+            T-->>C: 409
+        else timeout or server error
+            Note over T: outcome unknown: stays Pending, warning in the log
+            T-->>C: 202
+        end
+    end
+```
+
+**Idempotency.** A client that gets no answer cannot know whether its request worked, so it must be able to send it
+again without moving money twice. Two layers make that safe:
+
+| Between | Key | Stored in | Repeated request |
+| ------- | --- | --------- | ---------------- |
+| Client → Transactions | `Idempotency-Key` header, unique per user | `Transactions` (unique index), with a SHA-256 hash of the request | same body: original outcome; different body: 409 |
+| Transactions → Accounts | `OperationId` (the transaction id) | `ProcessedOperations`, saved together with the new balance | original result, balance unchanged |
+
+A request that is refused before a transaction exists (validation, unknown account, daily limit) is not stored, so
+the same key can be used again after correcting it.
+
+**Double-entry ledger.** Every completed transaction writes two `LedgerEntries` that sum to zero. Deposits come from,
+and withdrawals go to, a fixed "external cash" account. Pending and failed transactions have no entries.
+
+**Daily limit.** Withdrawals and transfers out of one account are limited per UTC day: 50,000 EGP, 1,000 USD or
+900 EUR (`DailyLimits:OutgoingPerAccount`). Pending transactions count, failed ones do not. A lock per account in SQL
+Server stops simultaneous requests from passing the check together.
+
+**Internal endpoints.** `/internal/accounts/*` in the Accounts API is only for other services: it needs the
+`X-Internal-Api-Key` header (`INTERNAL_API_KEY` in `.env`), does not accept user tokens, is hidden from Swagger and
+must never be routed by the gateway.
+
+**Known limit.** Nothing resolves Pending transactions yet. That comes with the saga in Phase 7; until then the
+`OperationId` makes it safe to send the operation again.
+
+```bash
+curl -X POST http://localhost:5003/api/transactions/deposit -H "Authorization: Bearer $TOKEN" \
+     -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" \
+     -d '{"accountId":"<ACCOUNT_ID>","amount":1000}'
+```
+
 ## Solution structure
 
 ```
 FinTech.sln
 ├── src/
 │   ├── BuildingBlocks/
-│   │   ├── FinTech.BuildingBlocks/             # Entity, AggregateRoot, ValueObject, DomainEvent, Result/Error
+│   │   ├── FinTech.BuildingBlocks/             # Entity, AggregateRoot, ValueObject, Money, Result/Error
 │   │   ├── FinTech.BuildingBlocks.Application/ # CQRS abstractions, dispatcher, pipeline behaviors
 │   │   └── FinTech.BuildingBlocks.Web/         # ProblemDetails, exception handler, correlation id, Serilog
 │   ├── Services/
@@ -308,8 +397,9 @@ FinTech.sln
 ### Run everything with Docker
 
 ```bash
-cp .env.example .env        # then change the passwords in .env and set JWT_SIGNING_KEY:
-openssl rand -base64 48     # prints a random value for JWT_SIGNING_KEY
+cp .env.example .env        # then change the passwords in .env and set the two keys below
+openssl rand -base64 48     # prints a random value; run it once for JWT_SIGNING_KEY
+openssl rand -base64 48     # and once more for INTERNAL_API_KEY
 docker compose up -d --build
 docker compose ps           # wait until every container shows "healthy"
 ```
@@ -356,6 +446,9 @@ dotnet user-secrets set "Jwt:SigningKey" "<JWT_SIGNING_KEY>"
 dotnet run   # http://localhost:5001/swagger
 ```
 
+The Accounts and Transactions APIs work the same way with their own database name (`FinTech_Accounts`,
+`FinTech_Transactions`). Both also need `InternalApi:ApiKey` with the same value.
+
 ## Engineering conventions
 
 - **Nullable reference types**, **implicit usings** and **warnings as errors** apply to every project
@@ -372,7 +465,7 @@ dotnet run   # http://localhost:5001/swagger
 | **1** | Shared kernel & cross-cutting concerns ✅ | CQRS with an in-house dispatcher, validation pipeline, Result-to-ProblemDetails mapping, Serilog → Seq, global exception handling |
 | **2** | Identity service ✅ | Registration/login, JWT access + refresh tokens, ASP.NET Core Identity, roles & policies |
 | **3** | Accounts service ✅ | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
-| **4** | Transactions service | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
+| **4** | Transactions service ✅ | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
 | **5** | Angular frontend (v1) | Angular (latest), login/register with JWT + refresh token handling (HTTP interceptor), dashboard with accounts and balances, deposit/withdraw/transfer screens, transaction history. Calls the backend through the API Gateway (basic YARP routing and CORS added here). The frontend grows with each later phase |
 | **6** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
 | **7** | Distributed workflows | Saga for cross-account transfers, compensation, retries & dead-letter queues |

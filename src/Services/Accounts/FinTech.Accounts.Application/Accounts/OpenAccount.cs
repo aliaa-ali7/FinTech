@@ -1,6 +1,7 @@
 using FinTech.Accounts.Application.Abstractions;
 using FinTech.Accounts.Domain;
 using FinTech.BuildingBlocks.Application.Messaging;
+using FinTech.BuildingBlocks.Domain;
 using FinTech.BuildingBlocks.Results;
 using FluentValidation;
 
@@ -12,7 +13,7 @@ internal sealed class OpenAccountCommandValidator : AbstractValidator<OpenAccoun
 {
     public OpenAccountCommandValidator() => RuleFor(x => x.Currency)
         .Must(code => Currency.FromCode(code).IsSuccess)
-        .WithMessage(AccountErrors.UnsupportedCurrency.Message);
+        .WithMessage(MoneyErrors.UnsupportedCurrency.Message);
 }
 
 internal sealed class OpenAccountCommandHandler : ICommandHandler<OpenAccountCommand, AccountResponse>

@@ -1,4 +1,5 @@
 using FinTech.Accounts.Domain;
+using FinTech.BuildingBlocks.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

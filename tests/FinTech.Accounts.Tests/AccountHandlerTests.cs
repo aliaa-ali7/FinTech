@@ -1,6 +1,7 @@
 using FinTech.Accounts.Application.Abstractions;
 using FinTech.Accounts.Application.Accounts;
 using FinTech.Accounts.Domain;
+using FinTech.BuildingBlocks.Domain;
 using FinTech.BuildingBlocks.Results;
 using Microsoft.Extensions.DependencyInjection;
 

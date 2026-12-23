@@ -16,11 +16,11 @@ COPY src/Services/Notifications/FinTech.Notifications.Domain/FinTech.Notificatio
 COPY src/Services/Notifications/FinTech.Notifications.Application/FinTech.Notifications.Application.csproj src/Services/Notifications/FinTech.Notifications.Application/
 COPY src/Services/Notifications/FinTech.Notifications.Infrastructure/FinTech.Notifications.Infrastructure.csproj src/Services/Notifications/FinTech.Notifications.Infrastructure/
 COPY src/Services/Notifications/FinTech.Notifications.API/FinTech.Notifications.API.csproj src/Services/Notifications/FinTech.Notifications.API/
-RUN dotnet restore src/Services/Notifications/FinTech.Notifications.API/FinTech.Notifications.API.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/Services/Notifications/FinTech.Notifications.API/FinTech.Notifications.API.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Services/Notifications/ src/Services/Notifications/
-RUN dotnet publish src/Services/Notifications/FinTech.Notifications.API/FinTech.Notifications.API.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/Services/Notifications/FinTech.Notifications.API/FinTech.Notifications.API.csproj \
     -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # ---------- runtime ----------

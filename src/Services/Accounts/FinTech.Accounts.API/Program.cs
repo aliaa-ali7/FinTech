@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddJwtAuthentication();
+builder.AddInternalApiKeyAuthentication();
 builder.Services.AddCqrs(ApplicationAssembly.Assembly);
 builder.Services.AddAccountsInfrastructure(builder.Configuration);
 builder.Services.AddOpenApi(options => options.AddBearerSecurity());
@@ -31,5 +32,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapAccountEndpoints();
+app.MapInternalAccountEndpoints();
 
 app.Run();

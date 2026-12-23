@@ -1,5 +1,6 @@
 using FinTech.Accounts.Domain;
 using FinTech.Accounts.Domain.Events;
+using FinTech.BuildingBlocks.Domain;
 using FinTech.BuildingBlocks.Results;
 
 namespace FinTech.Accounts.Tests;
@@ -51,10 +52,10 @@ public sealed class AccountTests
         var account = Open(balance: 100);
         var usd = Money.Create(1, Currency.Usd).Value;
 
-        AssertRejected(AccountErrors.CurrencyMismatch, account, a => a.Credit(usd));
-        AssertRejected(AccountErrors.CurrencyMismatch, account, a => a.Debit(usd));
-        AssertRejected(AccountErrors.ZeroAmount, account, a => a.Credit(Egp(0)));
-        AssertRejected(AccountErrors.ZeroAmount, account, a => a.Debit(Egp(0)));
+        AssertRejected(MoneyErrors.CurrencyMismatch, account, a => a.Credit(usd));
+        AssertRejected(MoneyErrors.CurrencyMismatch, account, a => a.Debit(usd));
+        AssertRejected(MoneyErrors.Zero, account, a => a.Credit(Egp(0)));
+        AssertRejected(MoneyErrors.Zero, account, a => a.Debit(Egp(0)));
     }
 
     [Fact]

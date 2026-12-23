@@ -1,7 +1,6 @@
-using FinTech.BuildingBlocks.Domain;
 using FinTech.BuildingBlocks.Results;
 
-namespace FinTech.Accounts.Domain;
+namespace FinTech.BuildingBlocks.Domain;
 
 /// <summary>A supported ISO 4217 currency. There is no way to create an unsupported one.</summary>
 public sealed class Currency : ValueObject
@@ -20,7 +19,7 @@ public sealed class Currency : ValueObject
     {
         var currency = Supported.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase));
 
-        return currency is null ? AccountErrors.UnsupportedCurrency : currency;
+        return currency is null ? MoneyErrors.UnsupportedCurrency : currency;
     }
 
     public override string ToString() => Code;

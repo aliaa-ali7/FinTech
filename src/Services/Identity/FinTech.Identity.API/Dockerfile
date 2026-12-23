@@ -16,11 +16,11 @@ COPY src/Services/Identity/FinTech.Identity.Domain/FinTech.Identity.Domain.cspro
 COPY src/Services/Identity/FinTech.Identity.Application/FinTech.Identity.Application.csproj src/Services/Identity/FinTech.Identity.Application/
 COPY src/Services/Identity/FinTech.Identity.Infrastructure/FinTech.Identity.Infrastructure.csproj src/Services/Identity/FinTech.Identity.Infrastructure/
 COPY src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj src/Services/Identity/FinTech.Identity.API/
-RUN dotnet restore src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Services/Identity/ src/Services/Identity/
-RUN dotnet publish src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/Services/Identity/FinTech.Identity.API/FinTech.Identity.API.csproj \
     -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # ---------- runtime ----------

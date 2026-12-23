@@ -4,11 +4,10 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- No tests yet: exit code 8 means "zero tests ran". Remove this line with the first test. -->
-    <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
@@ -19,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Services/Transactions/FinTech.Transactions.Domain/FinTech.Transactions.Domain.csproj" />
     <ProjectReference Include="../../src/Services/Transactions/FinTech.Transactions.Application/FinTech.Transactions.Application.csproj" />
+    <ProjectReference Include="../../src/Services/Transactions/FinTech.Transactions.Infrastructure/FinTech.Transactions.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

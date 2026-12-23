@@ -1,7 +1,7 @@
 using System.Globalization;
-using FinTech.Accounts.Domain;
+using FinTech.BuildingBlocks.Domain;
 
-namespace FinTech.Accounts.Tests;
+namespace FinTech.BuildingBlocks.Tests;
 
 public sealed class MoneyTests
 {
@@ -33,15 +33,15 @@ public sealed class MoneyTests
     {
         var usd = Money.Create(1, Currency.Usd).Value;
 
-        Assert.Equal(AccountErrors.CurrencyMismatch, Egp(10).Add(usd).Error);
-        Assert.Equal(AccountErrors.CurrencyMismatch, Egp(10).Subtract(usd).Error);
+        Assert.Equal(MoneyErrors.CurrencyMismatch, Egp(10).Add(usd).Error);
+        Assert.Equal(MoneyErrors.CurrencyMismatch, Egp(10).Subtract(usd).Error);
     }
 
     [Fact]
     public void Results_outside_the_allowed_range_are_rejected()
     {
-        Assert.Equal(AccountErrors.NegativeAmount, Egp(1).Subtract(Egp(2)).Error);
-        Assert.Equal(AccountErrors.AmountOutOfRange, Egp(Money.MaxAmount).Add(Egp(1)).Error);
+        Assert.Equal(MoneyErrors.Negative, Egp(1).Subtract(Egp(2)).Error);
+        Assert.Equal(MoneyErrors.OutOfRange, Egp(Money.MaxAmount).Add(Egp(1)).Error);
     }
 
     [Theory]

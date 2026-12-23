@@ -8,4 +8,7 @@ public enum ErrorType
     Conflict = 3,
     Unauthorized = 4,
     Forbidden = 5,
+
+    /// <summary>A service we depend on did not answer, so the outcome is unknown.</summary>
+    Unavailable = 6,
 }

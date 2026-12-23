@@ -35,7 +35,7 @@ public sealed class Account : AggregateRoot<Guid>
 
     public Currency Currency { get; private init; }
 
-    public Money Balance => new(_balanceAmount, Currency);
+    public Money Balance => Money.Create(_balanceAmount, Currency).Value;
 
     public AccountStatus Status { get; private set; }
 
@@ -153,9 +153,9 @@ public sealed class Account : AggregateRoot<Guid>
 
         if (amount.Currency != Currency)
         {
-            return AccountErrors.CurrencyMismatch;
+            return MoneyErrors.CurrencyMismatch;
         }
 
-        return amount.Amount == 0 ? AccountErrors.ZeroAmount : null;
+        return amount.Amount == 0 ? MoneyErrors.Zero : null;
     }
 }

@@ -16,11 +16,11 @@ COPY src/Services/Accounts/FinTech.Accounts.Domain/FinTech.Accounts.Domain.cspro
 COPY src/Services/Accounts/FinTech.Accounts.Application/FinTech.Accounts.Application.csproj src/Services/Accounts/FinTech.Accounts.Application/
 COPY src/Services/Accounts/FinTech.Accounts.Infrastructure/FinTech.Accounts.Infrastructure.csproj src/Services/Accounts/FinTech.Accounts.Infrastructure/
 COPY src/Services/Accounts/FinTech.Accounts.API/FinTech.Accounts.API.csproj src/Services/Accounts/FinTech.Accounts.API/
-RUN dotnet restore src/Services/Accounts/FinTech.Accounts.API/FinTech.Accounts.API.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet restore src/Services/Accounts/FinTech.Accounts.API/FinTech.Accounts.API.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
 COPY src/Services/Accounts/ src/Services/Accounts/
-RUN dotnet publish src/Services/Accounts/FinTech.Accounts.API/FinTech.Accounts.API.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages dotnet publish src/Services/Accounts/FinTech.Accounts.API/FinTech.Accounts.API.csproj \
     -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # ---------- runtime ----------

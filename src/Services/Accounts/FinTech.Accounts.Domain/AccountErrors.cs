@@ -28,20 +28,14 @@ public static class AccountErrors
     public static readonly Error InsufficientFunds =
         Error.Conflict("Account.InsufficientFunds", "The balance is too low for this debit.");
 
-    public static readonly Error CurrencyMismatch =
-        Error.Validation("Money.CurrencyMismatch", "The amounts have different currencies.");
+    public static readonly Error SameAccount =
+        Error.Validation("Account.SameAccount", "Source and destination are the same account.");
 
-    public static readonly Error NegativeAmount =
-        Error.Validation("Money.Negative", "An amount cannot be negative.");
+    public static readonly Error DestinationUnavailable =
+        Error.Conflict("Account.DestinationUnavailable", "The destination account cannot receive this transfer.");
 
-    public static readonly Error ZeroAmount =
-        Error.Validation("Money.Zero", "The amount must be greater than zero.");
-
-    public static readonly Error AmountOutOfRange =
-        Error.Validation("Money.OutOfRange", $"An amount can have at most {Money.MaxDecimalPlaces} decimals and 15 digits before them.");
-
-    public static readonly Error UnsupportedCurrency =
-        Error.Validation("Currency.Unsupported", "Supported currencies are EGP, USD and EUR.");
+    public static readonly Error OperationIdReused =
+        Error.Conflict("Account.OperationIdReused", "This operation id was already used for a different operation.");
 
     public static readonly Error InvalidIban =
         Error.Validation("Iban.Invalid", "This is not a valid Egyptian IBAN.");

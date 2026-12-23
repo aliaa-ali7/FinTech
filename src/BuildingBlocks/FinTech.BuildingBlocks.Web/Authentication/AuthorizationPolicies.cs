@@ -12,11 +12,17 @@ public static class AuthorizationPolicies
     public const string Customer = nameof(Customer);
     public const string Admin = nameof(Admin);
 
+    /// <summary>Calls from our own services; needs AddInternalApiKeyAuthentication.</summary>
+    public const string InternalService = nameof(InternalService);
+
     internal static IServiceCollection AddAuthorizationPolicies(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
             .AddPolicy(Customer, policy => policy.RequireRole(Roles.Customer))
-            .AddPolicy(Admin, policy => policy.RequireRole(Roles.Admin));
+            .AddPolicy(Admin, policy => policy.RequireRole(Roles.Admin))
+            .AddPolicy(InternalService, policy => policy
+                .AddAuthenticationSchemes(InternalApiKeyExtensions.SchemeName)
+                .RequireAuthenticatedUser());
 
         return services;
     }
