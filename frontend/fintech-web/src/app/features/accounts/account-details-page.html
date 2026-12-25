@@ -1,68 +1,62 @@
-<a matButton routerLink="/dashboard" class="back"><mat-icon svgIcon="back" />All accounts</a>
+<div class="page">
+  <a class="link-button back" routerLink="/accounts"><mat-icon svgIcon="back" class="flip-rtl" />{{ 'details.back' | t }}</a>
 
-<app-error-alert [error]="error()" />
+  <app-error-alert [error]="error()" />
 
-@if (account(); as a) {
-  <mat-card appearance="outlined" class="summary">
-    <mat-card-content>
-      <div class="top">
-        <h1>{{ a.currency }} account</h1>
-        <app-status-badge [status]="a.status" />
-      </div>
-      <p class="balance">{{ a.balance | money: a.currency }}</p>
-      <div class="iban">
-        <span>{{ a.iban | iban }}</span>
-        <button matIconButton type="button" aria-label="Copy IBAN" title="Copy IBAN" (click)="copyIban(a.iban)">
-          <mat-icon svgIcon="copy" />
-        </button>
-      </div>
-    </mat-card-content>
-    @if (a.status === 'Active') {
-      <mat-card-actions class="actions">
-        <a matButton="tonal" routerLink="/deposit" [queryParams]="{ accountId: a.id }">Deposit</a>
-        <a matButton="tonal" routerLink="/withdraw" [queryParams]="{ accountId: a.id }">Withdraw</a>
-        <a matButton="filled" routerLink="/transfer" [queryParams]="{ accountId: a.id }">Transfer</a>
-      </mat-card-actions>
-    }
-  </mat-card>
-}
-
-<h2>History</h2>
-<mat-card appearance="outlined" class="history">
-  @if (loadingHistory()) {
-    <mat-progress-bar mode="indeterminate" />
-  }
-  @if (history(); as page) {
-    @if (page.totalCount === 0) {
-      <p class="empty">No transactions yet.</p>
-    } @else {
-      <ul class="rows">
-        @for (t of page.items; track t.id) {
-          <li class="row" [class.failed]="t.status === 'Failed'">
-            <div class="what">
-              <span class="title">{{ describe(t) }}</span>
-              <span class="when">{{ t.createdAtUtc | date: 'medium' }}</span>
-              @if (t.failureReason) {
-                <span class="reason">{{ t.failureReason }}</span>
-              }
-            </div>
-            <div class="right">
-              <span class="amount" [class.in]="isIncoming(t)">
-                {{ isIncoming(t) ? '+' : '−' }} {{ t.amount | money: t.currency }}
-              </span>
-              <app-status-badge [status]="t.status" />
-            </div>
-          </li>
+  <div class="top">
+    @if (account(); as a) {
+      <app-bank-card [account]="a" [hidden]="prefs.hideBalances()" [large]="true" [linked]="false" />
+      <section class="panel info">
+        <dl class="details-list">
+          <div>
+            <dt>{{ 'account.iban' | t }}</dt>
+            <dd class="ltr tabular">{{ a.iban | iban }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'details.opened' | t }}</dt>
+            <dd>{{ i18n.dateTime(a.createdAtUtc, 'date') }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'details.status' | t }}</dt>
+            <dd><app-status-badge [status]="a.status" /></dd>
+          </div>
+        </dl>
+        @if (a.status === 'Active') {
+          <div class="quick">
+            <a matButton="tonal" routerLink="/deposit" [queryParams]="{ accountId: a.id }"><mat-icon svgIcon="deposit" />{{ 'action.deposit' | t }}</a>
+            <a matButton="tonal" routerLink="/withdraw" [queryParams]="{ accountId: a.id }"><mat-icon svgIcon="withdraw" />{{ 'action.withdraw' | t }}</a>
+            <a matButton="filled" routerLink="/transfer" [queryParams]="{ accountId: a.id }"><mat-icon svgIcon="transfer" />{{ 'action.transfer' | t }}</a>
+          </div>
         }
-      </ul>
-      <mat-paginator
-        [length]="page.totalCount"
-        [pageIndex]="page.page - 1"
-        [pageSize]="pageSize"
-        [hidePageSize]="true"
-        (page)="onPage($event)"
-        aria-label="History pages"
-      />
+      </section>
+    } @else if (!error()) {
+      <span class="skeleton" style="min-height: 220px; border-radius: 24px"></span>
+      <span class="skeleton" style="min-height: 220px; border-radius: 16px"></span>
     }
-  }
-</mat-card>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">{{ 'details.activity' | t }}</h2>
+      <a class="link-button" routerLink="/history" [queryParams]="{ accountId: id() }">
+        {{ 'details.openHistory' | t }}<mat-icon svgIcon="chevron-end" class="flip-rtl" />
+      </a>
+    </div>
+    @if (items(); as list) {
+      @if (list.length === 0) {
+        <app-empty-state illustration="transactions" heading="empty.transactions.title" message="empty.transactions.text" />
+      } @else {
+        <app-transaction-list [transactions]="list" [perspective]="id()" [myAccountIds]="perspectiveIds()" [grouped]="true" />
+        @if (hasMore()) {
+          <div class="more">
+            <button matButton="tonal" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+              {{ (loadingMore() ? 'common.loading' : 'common.loadMore') | t }}
+            </button>
+          </div>
+        }
+      }
+    } @else {
+      <app-transaction-list [transactions]="null" />
+    }
+  </section>
+</div>

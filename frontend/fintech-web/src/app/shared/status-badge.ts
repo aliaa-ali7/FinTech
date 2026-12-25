@@ -1,16 +1,27 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { TranslatePipe } from '../core/i18n/i18n';
+import { MessageKey } from '../core/i18n/messages-en';
 
+const TONES: Readonly<Record<string, string>> = {
+  Active: 'success',
+  Completed: 'success',
+  Pending: 'warning',
+  Failed: 'danger',
+  Frozen: '',
+  Closed: '',
+};
+
+/** Account or transaction status as a colored chip; the color repeats what the text says. */
 @Component({
   selector: 'app-status-badge',
-  template: `<span class="badge" [class]="status().toLowerCase()">{{ status() }}</span>`,
-  styles: `
-    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-    .active, .completed { background: var(--app-success-container); color: var(--app-on-success-container); }
-    .pending { background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
-    .frozen, .closed { background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface-variant); }
-    .failed { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
-  `,
+  imports: [TranslatePipe],
+  template: `<span class="chip" [class]="tone()" [class.on-dark]="onDark()">{{ key() | t }}</span>`,
 })
 export class StatusBadge {
   readonly status = input.required<string>();
+  /** On a gradient card. */
+  readonly onDark = input(false);
+
+  protected readonly tone = computed(() => TONES[this.status()] ?? '');
+  protected readonly key = computed(() => `status.${this.status()}` as MessageKey);
 }

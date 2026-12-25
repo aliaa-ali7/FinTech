@@ -1,18 +1,19 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth-guards';
 
-// Every page is loaded on demand, so the first download stays small.
+// Every page is loaded on demand, so the first download stays small. Titles are message keys,
+// translated by AppTitleStrategy.
 export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    title: 'Log in · FinTech',
+    title: 'page.login',
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
   },
   {
     path: 'register',
     canActivate: [guestGuard],
-    title: 'Create account · FinTech',
+    title: 'page.register',
     loadComponent: () => import('./features/auth/register-page').then((m) => m.RegisterPage),
   },
   {
@@ -24,24 +25,44 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',
-        title: 'Accounts · FinTech',
+        title: 'nav.dashboard',
         loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
       },
       {
+        path: 'accounts',
+        title: 'nav.accounts',
+        loadComponent: () => import('./features/accounts/accounts-page').then((m) => m.AccountsPage),
+      },
+      {
         path: 'accounts/new',
-        title: 'Open account · FinTech',
+        title: 'page.openAccount',
         loadComponent: () =>
           import('./features/accounts/open-account-page').then((m) => m.OpenAccountPage),
       },
       {
         path: 'accounts/:id',
-        title: 'Account · FinTech',
+        title: 'page.account',
         loadComponent: () =>
           import('./features/accounts/account-details-page').then((m) => m.AccountDetailsPage),
       },
-      ...(['deposit', 'withdraw', 'transfer'] as const).map((action) => ({
+      {
+        path: 'transfer',
+        title: 'nav.transfer',
+        loadComponent: () => import('./features/transfer/transfer-page').then((m) => m.TransferPage),
+      },
+      {
+        path: 'history',
+        title: 'nav.history',
+        loadComponent: () => import('./features/history/history-page').then((m) => m.HistoryPage),
+      },
+      {
+        path: 'settings',
+        title: 'nav.settings',
+        loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),
+      },
+      ...(['deposit', 'withdraw'] as const).map((action) => ({
         path: action,
-        title: `${action[0].toUpperCase()}${action.slice(1)} · FinTech`,
+        title: action === 'deposit' ? 'page.deposit' : 'page.withdraw',
         data: { action },
         loadComponent: () =>
           import('./features/transactions/money-form-page').then((m) => m.MoneyFormPage),

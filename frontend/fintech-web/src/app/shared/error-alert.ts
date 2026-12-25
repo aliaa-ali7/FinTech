@@ -1,56 +1,76 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslatePipe } from '../core/i18n/i18n';
 import { FriendlyError } from '../core/errors/friendly-error';
+import { ToastService } from '../core/ui/toast';
 
+/** A failed request: the message in the user's language and the reference for support. */
 @Component({
   selector: 'app-error-alert',
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe],
   template: `
     @if (error(); as e) {
       <div class="alert" role="alert">
-        <p class="message">{{ e.message }}</p>
-        @if (e.details.length) {
-          <ul>
-            @for (detail of e.details; track $index) {
-              <li>{{ detail }}</li>
-            }
-          </ul>
-        }
-        @if (e.correlationId) {
-          <p class="reference">
-            Reference: <code>{{ e.correlationId }}</code>
-            <button matButton type="button" (click)="copy(e.correlationId)">Copy</button>
-          </p>
-        }
+        <mat-icon svgIcon="error" />
+        <div class="body">
+          <p class="message">{{ e.key | t }}</p>
+          @if (e.details.length) {
+            <ul>
+              @for (detail of e.details; track $index) {
+                <li>{{ detail }}</li>
+              }
+            </ul>
+          }
+          @if (e.correlationId) {
+            <p class="reference">
+              {{ 'error.reference' | t }}: <code class="ltr">{{ e.correlationId }}</code>
+              <button matButton type="button" class="copy" (click)="copy(e.correlationId)">
+                <mat-icon svgIcon="copy" />{{ 'common.copy' | t }}
+              </button>
+            </p>
+          }
+        </div>
       </div>
     }
   `,
   styles: `
     .alert {
-      border-radius: 12px;
-      padding: 12px 16px;
-      margin-bottom: 16px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
+      display: flex;
+      gap: var(--s-3);
+      padding: var(--s-3) var(--s-4);
+      border-radius: var(--r-md);
+      border: 1px solid color-mix(in srgb, var(--c-danger) 30%, transparent);
+      background: var(--c-danger-soft);
+      color: var(--c-text);
+      animation: fade-up var(--t-med) var(--ease-out) both;
     }
-    .message { margin: 0; font-weight: 500; }
-    ul { margin: 8px 0 0; padding-left: 20px; }
-    .reference { margin: 8px 0 0; font-size: 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-    code { word-break: break-all; }
+    .alert > .mat-icon { flex: none; color: var(--c-danger); }
+    .body { min-width: 0; }
+    .message { margin: 0; font-weight: var(--fw-semibold); }
+    ul { margin: var(--s-2) 0 0; padding-inline-start: var(--s-5); }
+    .reference {
+      margin: var(--s-2) 0 0;
+      font-size: var(--fs-sm);
+      color: var(--c-text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--s-1);
+    }
+    code { word-break: break-all; font-size: var(--fs-xs); }
+    .copy { --mat-button-text-container-height: 32px; }
   `,
 })
 export class ErrorAlert {
   readonly error = input<FriendlyError | null>(null);
 
   private readonly clipboard = inject(Clipboard);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly toast = inject(ToastService);
 
   protected copy(value: string): void {
     this.clipboard.copy(value);
-    this.snackBar.open('Reference copied. Please include it when you contact support.', undefined, {
-      duration: 3000,
-    });
+    this.toast.show('error.referenceCopied', 'info');
   }
 }

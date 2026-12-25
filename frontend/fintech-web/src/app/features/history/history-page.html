@@ -1,0 +1,91 @@
+<div class="page">
+  <header class="page-head">
+    <p class="page-subtitle">{{ 'history.subtitle' | t }}</p>
+  </header>
+
+  <form class="panel filters" [formGroup]="filters" role="search" (submit)="$event.preventDefault()">
+    <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+      <mat-icon matPrefix svgIcon="search" />
+      <mat-label>{{ 'history.search' | t }}</mat-label>
+      <input matInput formControlName="search" type="search" autocomplete="off" spellcheck="false" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'history.account' | t }}</mat-label>
+      <mat-select formControlName="accountId">
+        <mat-option value="">{{ 'history.allAccounts' | t }}</mat-option>
+        @for (account of accounts(); track account.id) {
+          <mat-option [value]="account.id">
+            {{ account.currency }} · <span class="ltr">{{ account.iban | maskedIban }}</span>
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'history.type' | t }}</mat-label>
+      <mat-select formControlName="type">
+        <mat-option value="">{{ 'history.allTypes' | t }}</mat-option>
+        @for (type of types; track type) {
+          <mat-option [value]="type">{{ typeName(type) | t }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'history.status' | t }}</mat-label>
+      <mat-select formControlName="status">
+        <mat-option value="">{{ 'history.allStatuses' | t }}</mat-option>
+        @for (status of statuses; track status) {
+          <mat-option [value]="status">{{ statusName(status) | t }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'history.dates' | t }}</mat-label>
+      <mat-date-range-input [rangePicker]="picker">
+        <input matStartDate formControlName="from" [placeholder]="'history.start' | t" />
+        <input matEndDate formControlName="to" [placeholder]="'history.end' | t" />
+      </mat-date-range-input>
+      <mat-datepicker-toggle matIconSuffix [for]="picker" />
+      <mat-date-range-picker #picker />
+    </mat-form-field>
+
+    @if (filtered()) {
+      <button matButton type="button" class="clear" (click)="clear()">
+        <mat-icon svgIcon="close" />{{ 'history.clear' | t }}
+      </button>
+    }
+  </form>
+
+  <app-error-alert [error]="error()" />
+
+  <section class="panel">
+    @if (items(); as list) {
+      @if (list.length === 0) {
+        @if (filtered()) {
+          <app-empty-state illustration="search" heading="empty.search.title" message="empty.search.text">
+            <button matButton="tonal" type="button" (click)="clear()">{{ 'history.clear' | t }}</button>
+          </app-empty-state>
+        } @else {
+          <app-empty-state illustration="transactions" heading="empty.transactions.title" message="empty.transactions.text" />
+        }
+      } @else {
+        <p class="count muted" aria-live="polite">
+          {{ 'history.count' | t: { shown: i18n.number(list.length), total: i18n.number(total()) } }}
+        </p>
+        <app-transaction-list [transactions]="list" [myAccountIds]="myAccountIds()" [grouped]="true" />
+        @if (hasMore()) {
+          <div class="more">
+            <button matButton="tonal" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+              {{ (loadingMore() ? 'common.loading' : 'common.loadMore') | t }}
+            </button>
+          </div>
+        }
+      }
+    } @else {
+      <app-transaction-list [transactions]="null" [skeletonRows]="8" />
+    }
+  </section>
+</div>

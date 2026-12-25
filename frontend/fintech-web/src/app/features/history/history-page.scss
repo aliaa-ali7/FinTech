@@ -1,0 +1,15 @@
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--s-3);
+  align-items: center;
+}
+.search { grid-column: 1 / -1; }
+.clear { justify-self: start; }
+.count { margin: 0 0 var(--s-2); font-size: var(--fs-sm); }
+.more { display: flex; justify-content: center; margin-top: var(--s-4); }
+@media (min-width: 1100px) {
+  .filters { grid-template-columns: 2fr repeat(3, 1fr) 1.6fr; }
+  .search { grid-column: auto; }
+  .clear { grid-column: 1 / -1; }
+}

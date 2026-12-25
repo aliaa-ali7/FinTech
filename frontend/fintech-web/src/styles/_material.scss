@@ -1,0 +1,103 @@
+@use '@angular/material' as mat;
+
+// Angular Material stays the component base. Its system colors are pointed at our tokens, so buttons,
+// fields, menus and dialogs share one palette with the custom parts, in light and in dark.
+$font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Arabic', 'Noto Sans',
+  Tahoma, sans-serif;
+
+html {
+  @include mat.theme((
+    color: (
+      primary: mat.$violet-palette,
+      tertiary: mat.$cyan-palette,
+      theme-type: color-scheme,
+    ),
+    typography: (
+      plain-family: $font,
+      brand-family: $font,
+      bold-weight: 600,
+      medium-weight: 500,
+      regular-weight: 400,
+    ),
+    density: 0,
+  ));
+
+  --mat-sys-primary: var(--c-primary);
+  --mat-sys-on-primary: var(--c-on-primary);
+  --mat-sys-primary-container: var(--c-primary-soft);
+  --mat-sys-on-primary-container: var(--c-primary-strong);
+  --mat-sys-secondary-container: var(--c-primary-soft);
+  --mat-sys-on-secondary-container: var(--c-primary-strong);
+  --mat-sys-surface: var(--c-surface);
+  --mat-sys-on-surface: var(--c-text);
+  --mat-sys-on-surface-variant: var(--c-text-muted);
+  --mat-sys-surface-container-lowest: var(--c-surface);
+  --mat-sys-surface-container-low: var(--c-surface);
+  --mat-sys-surface-container: var(--c-surface);
+  --mat-sys-surface-container-high: var(--c-surface);
+  --mat-sys-surface-container-highest: var(--c-surface-2);
+  --mat-sys-outline: var(--c-border-strong);
+  --mat-sys-outline-variant: var(--c-border);
+  --mat-sys-error: var(--c-danger);
+  --mat-sys-error-container: var(--c-danger-soft);
+  --mat-sys-on-error-container: var(--c-danger);
+
+  @include mat.card-overrides((
+    outlined-container-shape: var(--r-lg),
+    outlined-outline-color: var(--c-border),
+  ));
+
+  // Shapes and sizes from the tokens.
+  --mat-button-filled-container-shape: var(--r-md);
+  --mat-button-tonal-container-shape: var(--r-md);
+  --mat-button-outlined-container-shape: var(--r-md);
+  --mat-button-text-container-shape: var(--r-md);
+  --mat-button-protected-container-shape: var(--r-md);
+  --mat-button-filled-container-height: 44px;
+  --mat-button-tonal-container-height: 44px;
+  --mat-button-outlined-container-height: 44px;
+  --mat-form-field-outlined-container-shape: var(--r-md);
+  --mat-form-field-outlined-outline-color: var(--c-border-strong);
+  --mat-dialog-container-shape: var(--r-xl);
+  --mat-menu-container-shape: var(--r-md);
+  --mat-select-container-elevation-shadow: var(--sh-md);
+  --mat-datepicker-calendar-container-shape: var(--r-lg);
+  --mat-button-toggle-shape: var(--r-md);
+  --mat-snack-bar-container-shape: var(--r-md);
+}
+
+// Overlays get the same soft border as cards.
+.mat-mdc-menu-panel,
+.mat-mdc-select-panel,
+.mat-datepicker-content {
+  border: 1px solid var(--c-border);
+  box-shadow: var(--sh-md) !important;
+}
+
+// Toasts: an accent bar by meaning, readable in both themes.
+.mat-mdc-snack-bar-container.app-toast {
+  --mat-snack-bar-container-color: var(--c-text);
+  --mat-snack-bar-supporting-text-color: var(--c-surface);
+  --mat-snack-bar-supporting-text-weight: 500;
+  margin: var(--s-4);
+
+  .mdc-snackbar__surface {
+    border-inline-start: 4px solid var(--c-primary);
+    box-shadow: var(--sh-lg);
+  }
+
+  &.app-toast-success .mdc-snackbar__surface {
+    border-inline-start-color: var(--c-success);
+  }
+
+  &.app-toast-error .mdc-snackbar__surface {
+    border-inline-start-color: var(--c-danger);
+  }
+}
+
+@media (max-width: 767px) {
+  // Keep toasts above the bottom navigation.
+  .mat-mdc-snack-bar-container.app-toast {
+    margin-bottom: calc(var(--bottom-nav-h) + var(--s-3) + env(safe-area-inset-bottom));
+  }
+}

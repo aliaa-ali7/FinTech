@@ -1,56 +1,30 @@
-import { Component, LOCALE_ID, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, filter, finalize, switchMap } from 'rxjs';
 import { AccountsApi } from '../../core/api/accounts-api';
 import { Account, Transaction } from '../../core/api/models';
 import { TransactionsApi } from '../../core/api/transactions-api';
 import { FriendlyError, toFriendlyError } from '../../core/errors/friendly-error';
+import { I18n, TranslatePipe } from '../../core/i18n/i18n';
 import { IdempotentSubmit, isFinalAnswer } from '../../core/idempotency/idempotent-submit';
-import { IbanPipe, MoneyPipe, formatIban, formatMoney } from '../../core/money/money-pipe';
+import { parseAmount, positiveAmount } from '../../core/money/amount';
+import { MaskedIbanPipe, MoneyPipe, formatIban } from '../../core/money/money-pipe';
+import { ToastService } from '../../core/ui/toast';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { ErrorAlert } from '../../shared/error-alert';
 
-export type MoneyAction = 'deposit' | 'withdraw' | 'transfer';
+export type MoneyAction = 'deposit' | 'withdraw';
 
-const TEXT: Record<MoneyAction, { title: string; verb: string; done: string }> = {
-  deposit: { title: 'Deposit cash', verb: 'Deposit', done: 'Deposit completed' },
-  withdraw: { title: 'Withdraw cash', verb: 'Withdraw', done: 'Withdrawal completed' },
-  transfer: { title: 'Transfer money', verb: 'Transfer', done: 'Transfer completed' },
-};
-
-// Up to 2 decimals, like the currencies the API supports, and at most 12 whole digits, so the value
-// stays exact as a JavaScript number (about 15 significant digits). The API checks again.
-const AMOUNT_PATTERN = /^\d{1,12}([.,]\d{1,2})?$/;
-// Country code and digits (Egyptian IBANs: EG + 27 digits). The API validates the checksum.
-const IBAN_PATTERN = /^[A-Z]{2}\d{27}$/;
-
-function positiveAmount(control: AbstractControl<string>): ValidationErrors | null {
-  const value = control.value.trim();
-  if (value === '') {
-    return null;
-  }
-  return AMOUNT_PATTERN.test(value) && /[1-9]/.test(value) ? null : { amount: true };
-}
-
-function compactIban(value: string): string {
-  return value.replace(/\s+/g, '').toUpperCase();
-}
+const QUICK_AMOUNTS = [100, 500, 1000, 5000] as const;
 
 @Component({
   selector: 'app-money-form-page',
@@ -58,19 +32,20 @@ function compactIban(value: string): string {
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
     MoneyPipe,
-    IbanPipe,
+    MaskedIbanPipe,
+    TranslatePipe,
     ErrorAlert,
   ],
   templateUrl: './money-form-page.html',
   styleUrl: './money-form-page.scss',
 })
-export class MoneyFormPage implements OnInit {
+export class MoneyFormPage {
   /** From the route's data. */
   readonly action = input.required<MoneyAction>();
   /** From ?accountId=, to preselect an account. */
@@ -79,11 +54,12 @@ export class MoneyFormPage implements OnInit {
   private readonly transactionsApi = inject(TransactionsApi);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly toast = inject(ToastService);
+  protected readonly i18n = inject(I18n);
   private readonly submitter = new IdempotentSubmit();
 
-  protected readonly text = computed(() => TEXT[this.action()]);
+  protected readonly quickAmounts = QUICK_AMOUNTS;
+  protected readonly isDeposit = computed(() => this.action() === 'deposit');
   protected readonly accounts = signal<Account[] | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<FriendlyError | null>(null);
@@ -93,13 +69,19 @@ export class MoneyFormPage implements OnInit {
   protected readonly form = inject(NonNullableFormBuilder).group({
     accountId: ['', Validators.required],
     amount: ['', [Validators.required, positiveAmount]],
-    destinationIban: [''],
   });
 
   private readonly selectedId = toSignal(this.form.controls.accountId.valueChanges, { initialValue: '' });
+  private readonly amountText = toSignal(this.form.controls.amount.valueChanges, { initialValue: '' });
   protected readonly selected = computed(
     () => this.accounts()?.find((account) => account.id === this.selectedId()) ?? null,
   );
+  /** A hint only: the API decides. */
+  protected readonly overBalance = computed(() => {
+    const account = this.selected();
+    const amount = parseAmount(this.amountText());
+    return !this.isDeposit() && account !== null && Number.isFinite(amount) && amount > account.balance;
+  });
 
   constructor() {
     inject(AccountsApi)
@@ -117,14 +99,9 @@ export class MoneyFormPage implements OnInit {
       });
   }
 
-  ngOnInit(): void {
-    if (this.action() === 'transfer') {
-      this.form.controls.destinationIban.addValidators([
-        Validators.required,
-        (control: AbstractControl<string>) =>
-          control.value === '' || IBAN_PATTERN.test(compactIban(control.value)) ? null : { iban: true },
-      ]);
-    }
+  protected setAmount(value: number): void {
+    this.form.controls.amount.setValue(String(value));
+    this.form.controls.amount.markAsTouched();
   }
 
   protected submit(): void {
@@ -134,22 +111,28 @@ export class MoneyFormPage implements OnInit {
       return;
     }
 
-    const value = this.form.getRawValue();
-    const amount = Number(value.amount.trim().replace(',', '.'));
-    const destinationIban = compactIban(value.destinationIban);
-
+    const amount = parseAmount(this.form.getRawValue().amount);
+    const t = (key: Parameters<I18n['t']>[0]) => this.i18n.t(key);
     const rows = [
-      { label: this.action() === 'deposit' ? 'To' : 'From', value: `${account.currency} · ${formatIban(account.iban)}` },
-      ...(this.action() === 'transfer' ? [{ label: 'To IBAN', value: formatIban(destinationIban) }] : []),
-      { label: 'Amount', value: formatMoney(amount, account.currency, this.locale) },
+      {
+        label: t(this.isDeposit() ? 'confirm.to' : 'confirm.from'),
+        value: `${account.currency} · ${formatIban(account.iban)}`,
+        ltr: true,
+      },
+      { label: t('confirm.amount'), value: this.i18n.money(amount, account.currency) },
     ];
 
     this.busy.set(true); // also blocks a second click while the dialog is open
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
-        data: { title: `${this.text().verb}?`, rows, confirmLabel: this.text().verb },
+        data: {
+          title: t(this.isDeposit() ? 'money.confirmDeposit' : 'money.confirmWithdraw'),
+          rows,
+          confirmLabel: t(this.isDeposit() ? 'action.deposit' : 'action.withdraw'),
+        },
         autoFocus: 'dialog',
         width: 'min(440px, 92vw)',
+        direction: this.i18n.dir(),
       })
       .afterClosed()
       .pipe(
@@ -159,7 +142,7 @@ export class MoneyFormPage implements OnInit {
           }
           return confirmed === true;
         }),
-        switchMap(() => this.send(account, amount, destinationIban)),
+        switchMap(() => this.send(account, amount)),
         finalize(() => this.busy.set(false)),
       )
       .subscribe({
@@ -169,23 +152,13 @@ export class MoneyFormPage implements OnInit {
   }
 
   // Same details as an attempt with unknown outcome: same key. Anything else: a new key.
-  private send(account: Account, amount: number, destinationIban: string): Observable<Transaction> {
+  private send(account: Account, amount: number): Observable<Transaction> {
     this.error.set(null);
     this.pending.set(null);
-    switch (this.action()) {
-      case 'deposit': {
-        const request = { accountId: account.id, amount };
-        return this.transactionsApi.deposit(request, this.submitter.keyFor({ action: 'deposit', ...request }));
-      }
-      case 'withdraw': {
-        const request = { accountId: account.id, amount };
-        return this.transactionsApi.withdraw(request, this.submitter.keyFor({ action: 'withdraw', ...request }));
-      }
-      case 'transfer': {
-        const request = { sourceAccountId: account.id, destinationIban, amount };
-        return this.transactionsApi.transfer(request, this.submitter.keyFor({ action: 'transfer', ...request }));
-      }
-    }
+    const request = { accountId: account.id, amount };
+    return this.isDeposit()
+      ? this.transactionsApi.deposit(request, this.submitter.keyFor({ action: 'deposit', ...request }))
+      : this.transactionsApi.withdraw(request, this.submitter.keyFor({ action: 'withdraw', ...request }));
   }
 
   private onAnswer(transaction: Transaction): void {
@@ -196,7 +169,7 @@ export class MoneyFormPage implements OnInit {
       this.pending.set(transaction);
       return;
     }
-    this.snackBar.open(this.text().done, undefined, { duration: 3000 });
+    this.toast.show(this.isDeposit() ? 'money.depositDone' : 'money.withdrawDone');
     void this.router.navigate(['/accounts', this.selected()?.id ?? '']);
   }
 

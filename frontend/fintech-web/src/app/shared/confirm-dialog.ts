@@ -1,37 +1,36 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { TranslatePipe } from '../core/i18n/i18n';
 
+/** Texts are already translated by the caller. */
 export interface ConfirmDialogData {
   title: string;
-  rows: { label: string; value: string }[];
+  rows: { label: string; value: string; ltr?: boolean }[];
   confirmLabel: string;
 }
 
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, TranslatePipe],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
-      <dl>
+      <dl class="details-list">
         @for (row of data.rows; track row.label) {
-          <dt>{{ row.label }}</dt>
-          <dd>{{ row.value }}</dd>
+          <div>
+            <dt>{{ row.label }}</dt>
+            <dd [class.ltr]="row.ltr">{{ row.value }}</dd>
+          </div>
         }
       </dl>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton type="button" [mat-dialog-close]="false">Cancel</button>
+      <button matButton type="button" [mat-dialog-close]="false">{{ 'common.cancel' | t }}</button>
       <button matButton="filled" type="button" [mat-dialog-close]="true" cdkFocusInitial>
         {{ data.confirmLabel }}
       </button>
     </mat-dialog-actions>
-  `,
-  styles: `
-    dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
-    dt { color: var(--mat-sys-on-surface-variant); }
-    dd { margin: 0; font-weight: 500; word-break: break-all; }
   `,
 })
 export class ConfirmDialog {

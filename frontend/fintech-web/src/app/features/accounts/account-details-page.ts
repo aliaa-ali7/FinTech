@@ -1,37 +1,35 @@
-import { DatePipe } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { AccountsApi } from '../../core/api/accounts-api';
-import { Account, Paged, Transaction } from '../../core/api/models';
+import { Account, Transaction } from '../../core/api/models';
 import { TransactionsApi } from '../../core/api/transactions-api';
 import { FriendlyError, toFriendlyError } from '../../core/errors/friendly-error';
-import { IbanPipe, MoneyPipe } from '../../core/money/money-pipe';
+import { I18n, TranslatePipe } from '../../core/i18n/i18n';
+import { IbanPipe } from '../../core/money/money-pipe';
+import { PreferencesService } from '../../core/preferences/preferences';
+import { BankCard } from '../../shared/bank-card';
+import { EmptyState } from '../../shared/empty-state';
 import { ErrorAlert } from '../../shared/error-alert';
 import { StatusBadge } from '../../shared/status-badge';
+import { TransactionList } from '../../shared/transaction-list';
 
 const PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-account-details-page',
   imports: [
-    DatePipe,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatIconModule,
-    MatPaginatorModule,
-    MatProgressBarModule,
-    MoneyPipe,
     IbanPipe,
+    TranslatePipe,
+    BankCard,
+    EmptyState,
     ErrorAlert,
     StatusBadge,
+    TransactionList,
   ],
   templateUrl: './account-details-page.html',
   styleUrl: './account-details-page.scss',
@@ -42,65 +40,51 @@ export class AccountDetailsPage {
 
   private readonly accountsApi = inject(AccountsApi);
   private readonly transactionsApi = inject(TransactionsApi);
-  private readonly clipboard = inject(Clipboard);
-  private readonly snackBar = inject(MatSnackBar);
+  protected readonly i18n = inject(I18n);
+  protected readonly prefs = inject(PreferencesService);
 
-  protected readonly pageSize = PAGE_SIZE;
   protected readonly account = signal<Account | null>(null);
-  protected readonly history = signal<Paged<Transaction> | null>(null);
-  protected readonly loadingHistory = signal(false);
+  protected readonly items = signal<Transaction[] | null>(null);
+  protected readonly total = signal(0);
+  protected readonly loadingMore = signal(false);
   protected readonly error = signal<FriendlyError | null>(null);
+  private page = 1;
+
+  protected readonly hasMore = computed(() => (this.items()?.length ?? 0) < this.total());
+  protected readonly perspectiveIds = computed(() => new Set([this.id()]));
 
   constructor() {
     // Runs again when the route moves to another account.
     effect(() => {
       const id = this.id();
       this.account.set(null);
-      this.history.set(null);
+      this.items.set(null);
       this.error.set(null);
+      this.page = 1;
       this.accountsApi.get(id).subscribe({
         next: (account) => this.account.set(account),
         error: (error: unknown) => this.error.set(toFriendlyError(error)),
       });
-      this.loadPage(1);
+      this.load();
     });
   }
 
-  protected onPage(event: PageEvent): void {
-    this.loadPage(event.pageIndex + 1);
+  protected loadMore(): void {
+    this.page += 1;
+    this.load();
   }
 
-  protected copyIban(iban: string): void {
-    this.clipboard.copy(iban);
-    this.snackBar.open('IBAN copied', undefined, { duration: 2000 });
-  }
-
-  /** Direction from this account's point of view. */
-  protected isIncoming(transaction: Transaction): boolean {
-    return transaction.type === 'Deposit' || transaction.destinationAccountId === this.id();
-  }
-
-  protected describe(transaction: Transaction): string {
-    switch (transaction.type) {
-      case 'Deposit':
-        return 'Cash deposit';
-      case 'Withdrawal':
-        return 'Cash withdrawal';
-      case 'Transfer':
-        return this.isIncoming(transaction) ? 'Transfer received' : 'Transfer sent';
-    }
-  }
-
-  private loadPage(page: number): void {
-    this.loadingHistory.set(true);
-    this.transactionsApi.list(this.id(), page, PAGE_SIZE).subscribe({
-      next: (history) => {
-        this.history.set(history);
-        this.loadingHistory.set(false);
+  private load(): void {
+    this.loadingMore.set(this.page > 1);
+    this.transactionsApi.list({ accountId: this.id(), page: this.page, pageSize: PAGE_SIZE }).subscribe({
+      next: (result) => {
+        this.items.update((current) => [...(this.page > 1 ? (current ?? []) : []), ...result.items]);
+        this.total.set(result.totalCount);
+        this.loadingMore.set(false);
       },
       error: (error: unknown) => {
         this.error.set(toFriendlyError(error));
-        this.loadingHistory.set(false);
+        this.loadingMore.set(false);
       },
     });
   }

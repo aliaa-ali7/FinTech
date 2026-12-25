@@ -10,6 +10,7 @@ describe('toFriendlyError', () => {
 
     expect(toFriendlyError(error)).toEqual({
       message: 'The balance is too low for this amount.',
+      key: 'errors.Account.InsufficientFunds',
       code: 'Account.InsufficientFunds',
       correlationId: 'abc123',
       details: [],

@@ -1,0 +1,290 @@
+// Shared building blocks of the design system, used by many pages.
+
+// ---- page frame ----
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  animation: fade-up var(--t-slow) var(--ease-out) both;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.page-title {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+}
+
+.page-subtitle {
+  margin: var(--s-1) 0 0;
+  color: var(--c-text-muted);
+}
+
+// ---- panels (cards) ----
+.panel {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-sm);
+  padding: var(--s-5);
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.panel-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.panel-subtitle {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.section-title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--c-primary);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// ---- icon in a soft circle, colored by meaning ----
+.icon-bubble {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  &.in {
+    background: var(--c-success-soft);
+    color: var(--c-success);
+  }
+
+  &.out {
+    background: var(--c-danger-soft);
+    color: var(--c-danger);
+  }
+
+  &.neutral {
+    background: var(--c-surface-3);
+    color: var(--c-text-muted);
+  }
+}
+
+// ---- amounts: +green for money in, −red for money out ----
+.amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+
+  &.in {
+    color: var(--c-success);
+  }
+
+  &.out {
+    color: var(--c-danger);
+  }
+
+  &.failed {
+    color: var(--c-text-subtle);
+    text-decoration: line-through;
+  }
+}
+
+// ---- status chips ----
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: 20px;
+  white-space: nowrap;
+  background: var(--c-surface-3);
+  color: var(--c-text-muted);
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.success {
+    background: var(--c-success-soft);
+    color: var(--c-success);
+  }
+
+  &.warning {
+    background: var(--c-warning-soft);
+    color: var(--c-warning);
+  }
+
+  &.danger {
+    background: var(--c-danger-soft);
+    color: var(--c-danger);
+  }
+
+  &.on-dark {
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
+    backdrop-filter: blur(6px);
+  }
+}
+
+// ---- skeleton loaders: the shape of the content, while it loads ----
+.skeleton {
+  display: block;
+  border-radius: var(--r-sm);
+  background: linear-gradient(
+      90deg,
+      var(--c-surface-3) 0%,
+      color-mix(in srgb, var(--c-surface-3) 40%, var(--c-surface)) 50%,
+      var(--c-surface-3) 100%
+    )
+    0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+// ---- grids ----
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: var(--s-4);
+}
+
+// ---- definition lists (details, receipts) ----
+.details-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-4);
+    padding: var(--s-3) 0;
+    border-bottom: 1px dashed var(--c-border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  dt {
+    color: var(--c-text-muted);
+    font-size: var(--fs-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--fw-semibold);
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+}
+
+// ---- hints and notes ----
+.note {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--c-primary-soft);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+
+  .mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--c-primary);
+  }
+
+  &.warning {
+    background: var(--c-warning-soft);
+
+    .mat-icon {
+      color: var(--c-warning);
+    }
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+// ---- full-width form fields ----
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3); // room for a hint or error under each field
+
+  .mat-mdc-form-field {
+    width: 100%;
+  }
+}
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+// Small pill buttons, such as the quick amounts.
+.chip-button {
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease;
+  &:hover { border-color: var(--c-primary); background: var(--c-primary-soft); }
+  &[aria-pressed='true'] { border-color: var(--c-primary); background: var(--c-primary-soft); color: var(--c-primary-strong); }
+}

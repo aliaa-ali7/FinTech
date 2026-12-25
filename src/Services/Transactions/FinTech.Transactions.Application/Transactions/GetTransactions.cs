@@ -6,8 +6,31 @@ using FluentValidation;
 
 namespace FinTech.Transactions.Application.Transactions;
 
-public sealed record GetTransactionsQuery(Guid UserId, Guid? AccountId, int Page, int PageSize)
-    : IQuery<PagedResponse<TransactionResponse>>;
+/// <param name="Type">Deposit, Withdrawal or Transfer.</param>
+/// <param name="Status">Pending, Completed or Failed.</param>
+/// <param name="From">First UTC day to include.</param>
+/// <param name="To">Last UTC day to include.</param>
+/// <param name="Search">Part of a transaction reference (6+ characters), or an exact amount.</param>
+public sealed record GetTransactionsQuery(
+    Guid UserId,
+    Guid? AccountId,
+    int Page,
+    int PageSize,
+    string? Type = null,
+    string? Status = null,
+    DateOnly? From = null,
+    DateOnly? To = null,
+    string? Search = null)
+    : IQuery<PagedResponse<TransactionResponse>>
+{
+    internal TransactionFilter ToFilter() => new(
+        AccountId,
+        Type is null ? null : Enum.Parse<TransactionType>(Type, ignoreCase: true),
+        Status is null ? null : Enum.Parse<TransactionStatus>(Status, ignoreCase: true),
+        From?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+        To?.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+        string.IsNullOrWhiteSpace(Search) ? null : Search.Trim());
+}
 
 internal sealed class GetTransactionsQueryValidator : AbstractValidator<GetTransactionsQuery>
 {
@@ -15,6 +38,19 @@ internal sealed class GetTransactionsQueryValidator : AbstractValidator<GetTrans
     {
         RuleFor(x => x.Page).InclusiveBetween(1, 100_000);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 100);
+        RuleFor(x => x.Type)
+            .Must(type => Enum.TryParse<TransactionType>(type, ignoreCase: true, out _) && !int.TryParse(type, out _))
+            .When(x => x.Type is not null)
+            .WithMessage("Type must be Deposit, Withdrawal or Transfer.");
+        RuleFor(x => x.Status)
+            .Must(status => Enum.TryParse<TransactionStatus>(status, ignoreCase: true, out _) && !int.TryParse(status, out _))
+            .When(x => x.Status is not null)
+            .WithMessage("Status must be Pending, Completed or Failed.");
+        RuleFor(x => x.To)
+            .GreaterThanOrEqualTo(x => x.From)
+            .When(x => x.From is not null && x.To is not null)
+            .WithMessage("To must not be before From.");
+        RuleFor(x => x.Search).MaximumLength(50);
     }
 }
 
@@ -43,7 +79,7 @@ internal sealed class GetTransactionsQueryHandler
         }
 
         var (items, totalCount) = await _transactions.ListVisibleAsync(
-            request.UserId, request.AccountId, request.Page, request.PageSize, cancellationToken);
+            request.UserId, request.ToFilter(), request.Page, request.PageSize, cancellationToken);
 
         return new PagedResponse<TransactionResponse>(
             [.. items.Select(TransactionResponse.From)], request.Page, request.PageSize, totalCount);

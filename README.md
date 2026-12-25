@@ -298,8 +298,14 @@ only owner of balances.
 | `POST /api/transactions/deposit` | `accountId`, `amount` | 201 completed, 202 pending, 409 failed |
 | `POST /api/transactions/withdraw` | `accountId`, `amount` | same |
 | `POST /api/transactions/transfer` | `sourceAccountId`, `destinationIban`, `amount` | same |
-| `GET /api/transactions?accountId=&page=1&pageSize=20` | | my transactions, newest first |
+| `GET /api/transactions?accountId=&type=&status=&from=&to=&search=&page=1&pageSize=20` | | my transactions, newest first; every filter is optional |
+| `GET /api/transactions/summary?from=&to=` | | completed money in and out per day and currency (default: the last 30 days, at most 366) |
 | `GET /api/transactions/{id}` | | 200, or 404 |
+
+History filters: `type` (Deposit, Withdrawal, Transfer), `status` (Pending, Completed, Failed), `from`/`to` as
+`YYYY-MM-DD` (UTC days, both included), and `search`: a reference (at least 6 characters of the ID, with or without
+`#`) or an exact amount (`30.00`). The summary is two grouped SQL queries (my own transactions, and transfers
+received from others), so the database does the adding; the response also has the totals per currency.
 
 All endpoints need a token, and all POST endpoints need an `Idempotency-Key` header. An account that belongs to
 someone else returns 404, like one that does not exist. The recipient of a transfer sees it once it is completed.
@@ -400,8 +406,19 @@ request to Seq. The path is passed on unchanged, so the refresh cookie's `Path=/
 
 `frontend/fintech-web` is an Angular 22 app: standalone components, signals, the `@if`/`@for` control flow, every
 page lazy-loaded, strict TypeScript and strict templates, Angular Material with a custom theme and no external
-fonts or CDNs. Pages: login, register, dashboard (account cards with balance, status and a copyable IBAN), open
-account, account details with paginated history, and deposit / withdraw / transfer forms with a confirmation dialog.
+fonts or CDNs. Pages: login and register, a dashboard (total balance hero, bank cards, quick actions, money in vs
+out chart, accounts by currency, recent activity), accounts, account details, open account, deposit / withdraw, a
+four-step transfer (account → details → review → receipt), history with search and filters grouped by day, and
+settings.
+
+| UI concern | How it works |
+| ---------- | ------------ |
+| **Design tokens** | `src/styles/_tokens.scss`: CSS variables for colours, gradients, spacing, radius, shadows, type and motion. Components use only tokens; Material's `--mat-sys-*` tokens are mapped onto them, so Material and custom parts look like one system. |
+| **Dark mode** | Every colour is `light-dark(light, dark)`. By default `color-scheme: light dark` follows the device; choosing Light or Dark adds a class on `<html>` that fixes `color-scheme`. Saved per user. |
+| **Arabic and RTL** | A small runtime `I18n` service (signals) with typed keys: a missing Arabic text is a compile error. `<html dir>` switches, CSS uses logical properties (`margin-inline-start`, `inset-inline`), and money, numbers and dates go through `Intl` with `en-US` or `ar-EG`. IBANs and references stay left to right. |
+| **Loading and empty states** | Skeletons with the same shape as the content, and empty states with an illustration and the next action. |
+| **Charts** | Hand-written SVG (no chart library): mirrored bars for money in/out with a keyboard tooltip and a screen-reader table, and a donut. |
+| **Preferences** | Theme, language, hidden balances and the collapsed menu are kept in `localStorage` per user. Tokens are never stored there. |
 
 ```mermaid
 sequenceDiagram
@@ -576,6 +593,7 @@ The Accounts and Transactions APIs work the same way with their own database nam
 | **3** | Accounts service ✅ | Account aggregate, `Money`/`Iban` value objects, EF Core + SQL Server, migrations, optimistic concurrency |
 | **4** | Transactions service ✅ | Deposits, withdrawals, transfers, idempotency keys, double-entry ledger |
 | **5** | Angular frontend (v1) ✅ | Angular 22 + Material, login/register, access token in memory + HttpOnly refresh cookie, single-refresh HTTP interceptor, silent refresh on reload, dashboard, account history, deposit/withdraw/transfer with Idempotency-Key and confirmation. YARP gateway routing; nginx and the dev proxy keep one origin (no CORS). The frontend grows with each later phase |
+| **5.1** | Frontend UI v2 ✅ | Design tokens, collapsible sidebar and mobile bottom nav, dark mode (system default), Arabic with full RTL, dashboard charts, step-based transfer with receipt, history filters and search, skeletons and toasts. `GET /api/transactions/summary` and server-side history filters |
 | **6** | Asynchronous messaging | RabbitMQ via MassTransit, integration events, transactional **Outbox/Inbox** pattern |
 | **7** | Distributed workflows | Saga for cross-account transfers, compensation, retries & dead-letter queues |
 | **8** | Notifications service | Event-driven email/SMS (pluggable providers), templating, delivery tracking |

@@ -1,16 +1,19 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { safeReturnUrl } from '../../core/auth/auth-guards';
 import { AuthService } from '../../core/auth/auth-service';
-import { FriendlyError, toFriendlyError } from '../../core/errors/friendly-error';
+import { toFriendlyError } from '../../core/errors/friendly-error';
+import { TranslatePipe } from '../../core/i18n/i18n';
 import { ErrorAlert } from '../../shared/error-alert';
+import { AuthPageBase } from './auth-page-base';
 
 @Component({
   selector: 'app-login-page',
@@ -18,25 +21,25 @@ import { ErrorAlert } from '../../shared/error-alert';
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    MatTooltipModule,
+    TranslatePipe,
     ErrorAlert,
   ],
   templateUrl: './auth-page.html',
   styleUrl: './auth-page.scss',
 })
-export class LoginPage {
+export class LoginPage extends AuthPageBase {
   /** From ?returnUrl=, set by the auth guard. */
   readonly returnUrl = input<string>();
 
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected readonly mode: 'login' | 'register' = 'login';
-  protected readonly busy = signal(false);
-  protected readonly error = signal<FriendlyError | null>(null);
+  readonly mode: 'login' | 'register' = 'login';
   protected readonly form = inject(NonNullableFormBuilder).group({
     firstName: [''],
     lastName: [''],

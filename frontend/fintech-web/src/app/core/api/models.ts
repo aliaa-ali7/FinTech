@@ -68,3 +68,28 @@ export interface TransferRequest {
   destinationIban: string;
   amount: number;
 }
+
+export const TRANSACTION_TYPES: readonly TransactionType[] = ['Deposit', 'Withdrawal', 'Transfer'];
+export const TRANSACTION_STATUSES: readonly TransactionStatus[] = ['Completed', 'Pending', 'Failed'];
+
+/** Optional history filters; days are "YYYY-MM-DD" (UTC days on the server). */
+export interface TransactionQuery {
+  page: number;
+  pageSize: number;
+  accountId?: string | null;
+  type?: TransactionType | null;
+  status?: TransactionStatus | null;
+  from?: string | null;
+  to?: string | null;
+  search?: string | null;
+}
+
+/** GET /api/transactions/summary: completed money in and out per UTC day and currency. */
+export interface TransactionSummary {
+  from: string;
+  to: string;
+  /** Whole period per currency, added up by the API. */
+  totals: { currency: Currency; moneyIn: number; moneyOut: number }[];
+  /** Only days with movement, oldest first. */
+  days: { date: string; currency: Currency; moneyIn: number; moneyOut: number }[];
+}

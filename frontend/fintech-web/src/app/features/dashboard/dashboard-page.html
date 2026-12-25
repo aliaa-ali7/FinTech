@@ -1,53 +1,165 @@
-<header class="page-header">
-  <h1>Your accounts</h1>
-  <div class="actions">
-    <a matButton="tonal" routerLink="/deposit">Deposit</a>
-    <a matButton="tonal" routerLink="/withdraw">Withdraw</a>
-    <a matButton="tonal" routerLink="/transfer">Transfer</a>
-    <a matButton="filled" routerLink="/accounts/new"><mat-icon svgIcon="add" />Open account</a>
-  </div>
-</header>
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h2 class="greeting">{{ greeting() }}</h2>
+      <p class="page-subtitle">{{ 'dashboard.subtitle' | t }}</p>
+    </div>
+  </header>
 
-<app-error-alert [error]="error()" />
+  <app-error-alert [error]="error()" />
 
-@if (accounts(); as list) {
-  @if (list.length === 0) {
-    <mat-card appearance="outlined" class="empty">
-      <mat-card-content>
-        <p>You have no accounts yet.</p>
-        <a matButton="filled" routerLink="/accounts/new">Open your first account</a>
-      </mat-card-content>
-    </mat-card>
-  } @else {
-    <section class="grid">
-      @for (account of list; track account.id) {
-        <mat-card appearance="outlined" class="account" [class.inactive]="account.status !== 'Active'">
-          <mat-card-content>
-            <div class="top">
-              <span class="currency">{{ account.currency }} account</span>
-              <app-status-badge [status]="account.status" />
-            </div>
-            <p class="balance">{{ account.balance | money: account.currency }}</p>
-            <div class="iban">
-              <span>{{ account.iban | iban }}</span>
-              <button
-                matIconButton
-                type="button"
-                aria-label="Copy IBAN"
-                title="Copy IBAN"
-                (click)="copyIban(account.iban)"
-              >
-                <mat-icon svgIcon="copy" />
-              </button>
-            </div>
-          </mat-card-content>
-          <mat-card-actions align="end">
-            <a matButton [routerLink]="['/accounts', account.id]">Details and history</a>
-          </mat-card-actions>
-        </mat-card>
+  <div class="grid">
+    <!-- Hero: balance of the chosen currency, with show/hide -->
+    <section class="hero" [attr.aria-label]="'dashboard.totalBalance' | t">
+      <div class="hero-top">
+        <span class="hero-label">{{ 'dashboard.totalBalance' | t }}</span>
+        <button
+          matIconButton
+          type="button"
+          class="eye"
+          [attr.aria-pressed]="prefs.hideBalances()"
+          [attr.aria-label]="(prefs.hideBalances() ? 'dashboard.showBalances' : 'dashboard.hideBalances') | t"
+          [matTooltip]="(prefs.hideBalances() ? 'dashboard.showBalances' : 'dashboard.hideBalances') | t"
+          (click)="toggleHidden()"
+        >
+          <mat-icon [svgIcon]="prefs.hideBalances() ? 'visibility' : 'visibility-off'" />
+        </button>
+      </div>
+
+      @if (accounts() === null) {
+        <span class="skeleton on-dark" style="width: 60%; height: 44px; margin: 8px 0"></span>
+        <span class="skeleton on-dark" style="width: 40%; height: 28px"></span>
+      } @else if (selected(); as account) {
+        <p class="hero-amount tabular" aria-live="polite">
+          @if (prefs.hideBalances()) {
+            <span aria-hidden="true">••••••••</span>
+            <span class="sr-only">{{ 'dashboard.hideBalances' | t }}</span>
+          } @else {
+            {{ account.balance | money: account.currency }}
+          }
+        </p>
+        <div class="currency-tabs" role="group" [attr.aria-label]="'dashboard.totalBalance' | t">
+          @for (a of byCurrency(); track a.id) {
+            <button type="button" [class.active]="a.currency === currency()" [attr.aria-pressed]="a.currency === currency()" (click)="choose(a.currency)">
+              {{ a.currency }}
+            </button>
+          }
+        </div>
+        <div class="hero-stats">
+          <div>
+            <span class="stat-label"><mat-icon svgIcon="deposit" />{{ 'dashboard.in30' | t }}</span>
+            <span class="stat-value tabular">{{ prefs.hideBalances() ? '••••' : (totals().moneyIn | money: account.currency : 'in') }}</span>
+          </div>
+          <div>
+            <span class="stat-label"><mat-icon svgIcon="withdraw" />{{ 'dashboard.out30' | t }}</span>
+            <span class="stat-value tabular">{{ prefs.hideBalances() ? '••••' : (totals().moneyOut | money: account.currency : 'out') }}</span>
+          </div>
+        </div>
+      } @else {
+        <p class="hero-empty">{{ 'dashboard.noAccounts' | t }}</p>
+        <a matButton="filled" routerLink="/accounts/new" class="hero-cta">{{ 'action.openAccount' | t }}</a>
       }
     </section>
-  }
-} @else if (!error()) {
-  <mat-spinner diameter="40" class="loading" />
-}
+
+    <!-- Quick actions -->
+    <section class="panel actions-panel">
+      <h3 class="panel-title">{{ 'dashboard.quickActions' | t }}</h3>
+      <div class="actions stagger">
+        @for (action of actions; track action.path; let i = $index) {
+          <a class="action" [routerLink]="action.path" [style.--i]="i">
+            <span class="icon-bubble" [class]="'icon-bubble ' + action.tone"><mat-icon [svgIcon]="action.icon" /></span>
+            <span>{{ action.label | t }}</span>
+          </a>
+        }
+      </div>
+    </section>
+
+    <!-- Accounts as cards -->
+    <section class="cards-section">
+      <div class="panel-head">
+        <h3 class="section-title">{{ 'dashboard.yourAccounts' | t }}</h3>
+        <a class="link-button" routerLink="/accounts">{{ 'common.viewAll' | t }}<mat-icon svgIcon="chevron-end" class="flip-rtl" /></a>
+      </div>
+      @if (accounts(); as list) {
+        @if (list.length === 0) {
+          <div class="panel">
+            <app-empty-state illustration="accounts" heading="empty.accounts.title" message="empty.accounts.text">
+              <a matButton="filled" routerLink="/accounts/new">{{ 'action.openAccount' | t }}</a>
+            </app-empty-state>
+          </div>
+        } @else {
+          <div class="cards-row stagger">
+            @for (account of list; track account.id; let i = $index) {
+              <app-bank-card [account]="account" [hidden]="prefs.hideBalances()" [style.--i]="i" />
+            }
+          </div>
+        }
+      } @else {
+        <div class="cards-row">
+          <span class="skeleton card-skeleton"></span>
+          <span class="skeleton card-skeleton"></span>
+        </div>
+      }
+    </section>
+
+    <!-- Money in vs out -->
+    <section class="panel flow-panel">
+      <div class="panel-head">
+        <div>
+          <h3 class="panel-title">{{ 'dashboard.flowTitle' | t }}</h3>
+          <p class="panel-subtitle">{{ 'dashboard.flowSubtitle' | t }}{{ currency() ? ' · ' + currency() : '' }}</p>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="dot in"></i>{{ 'chart.in' | t }}</span>
+          <span><i class="dot out"></i>{{ 'chart.out' | t }}</span>
+        </div>
+      </div>
+      @if (summary(); as s) {
+        @if (currency(); as c) {
+          <app-flow-chart [summary]="s" [currency]="c" />
+        } @else {
+          <p class="muted">{{ 'chart.empty' | t }}</p>
+        }
+      } @else {
+        <span class="skeleton" style="height: 200px"></span>
+      }
+    </section>
+
+    <!-- Accounts by currency -->
+    <section class="panel split-panel">
+      <h3 class="panel-title">{{ 'dashboard.splitTitle' | t }}</h3>
+      @if (accounts() !== null) {
+        @if (segments().length) {
+          <app-donut-chart
+            [segments]="segments()"
+            [centerValue]="segments().length.toString()"
+            [centerLabel]="'chart.accounts' | t"
+            [ariaLabel]="'dashboard.splitTitle' | t"
+          />
+          <p class="split-note">{{ 'dashboard.splitNote' | t }}</p>
+        } @else {
+          <p class="muted">{{ 'dashboard.noAccounts' | t }}</p>
+        }
+      } @else {
+        <span class="skeleton" style="width: 150px; height: 150px; border-radius: 50%; margin: 16px auto"></span>
+      }
+    </section>
+
+    <!-- Recent activity -->
+    <section class="panel recent-panel">
+      <div class="panel-head">
+        <h3 class="panel-title">{{ 'dashboard.recent' | t }}</h3>
+        <a class="link-button" routerLink="/history">{{ 'common.viewAll' | t }}<mat-icon svgIcon="chevron-end" class="flip-rtl" /></a>
+      </div>
+      @if (recentReady(); as items) {
+        @if (items.length === 0) {
+          <app-empty-state illustration="transactions" heading="empty.transactions.title" message="empty.transactions.text" />
+        } @else {
+          <app-transaction-list [transactions]="items" [myAccountIds]="myAccountIds()" />
+        }
+      } @else {
+        <app-transaction-list [transactions]="null" [skeletonRows]="4" />
+      }
+    </section>
+  </div>
+</div>

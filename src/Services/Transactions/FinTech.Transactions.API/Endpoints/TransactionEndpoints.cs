@@ -63,15 +63,36 @@ internal static class TransactionEndpoints
 
         group.MapGet("/", async (
                 Guid? accountId,
+                string? type,
+                string? status,
+                DateOnly? from,
+                DateOnly? to,
+                string? search,
                 ClaimsPrincipal user,
                 IDispatcher dispatcher,
                 CancellationToken ct,
                 int page = 1,
                 int pageSize = 20) =>
                 (await dispatcher.SendAsync(
-                    new GetTransactionsQuery(user.GetUserId(), accountId, page, pageSize), ct)).ToHttpResult())
+                    new GetTransactionsQuery(
+                        user.GetUserId(), accountId, page, pageSize, type, status, from, to, search),
+                    ct)).ToHttpResult())
             .WithSummary("My transactions, newest first (including transfers I received)")
+            .WithDescription(
+                "Optional filters: accountId, type (Deposit, Withdrawal, Transfer), status (Pending, Completed, " +
+                "Failed), from and to (UTC days, both included) and search (part of a reference, 6+ characters, or an exact amount).")
             .Produces<PagedResponse<TransactionResponse>>()
+            .ProducesValidationProblem();
+
+        group.MapGet("/summary", async (
+                DateOnly? from, DateOnly? to, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken ct) =>
+                (await dispatcher.SendAsync(new GetTransactionSummaryQuery(user.GetUserId(), from, to), ct))
+                .ToHttpResult())
+            .WithSummary("Money in and out of my accounts per day and currency")
+            .WithDescription(
+                "Completed transactions only. In: deposits and transfers received. Out: withdrawals and transfers " +
+                "sent. Days are UTC and both ends are included; by default the last 30 days, at most 366.")
+            .Produces<TransactionSummaryResponse>()
             .ProducesValidationProblem();
 
         group.MapGet("/{id:guid}", async (

@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { MoneyRequest, Paged, Transaction, TransferRequest } from './models';
+import { MoneyRequest, Paged, Transaction, TransactionQuery, TransactionSummary, TransferRequest } from './models';
 
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 
@@ -9,9 +9,20 @@ export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 export class TransactionsApi {
   private readonly http = inject(HttpClient);
 
-  list(accountId: string, page: number, pageSize: number): Observable<Paged<Transaction>> {
-    const params = new HttpParams().set('accountId', accountId).set('page', page).set('pageSize', pageSize);
+  /** Newest first. Empty filters are left out of the URL. */
+  list(query: TransactionQuery): Observable<Paged<Transaction>> {
+    let params = new HttpParams();
+    for (const [name, value] of Object.entries(query)) {
+      if (value !== null && value !== undefined && value !== '') {
+        params = params.set(name, value);
+      }
+    }
     return this.http.get<Paged<Transaction>>('/api/transactions', { params });
+  }
+
+  /** Last 30 days by default. */
+  summary(): Observable<TransactionSummary> {
+    return this.http.get<TransactionSummary>('/api/transactions/summary');
   }
 
   deposit(request: MoneyRequest, idempotencyKey: string): Observable<Transaction> {

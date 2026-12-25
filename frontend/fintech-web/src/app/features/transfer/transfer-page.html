@@ -1,0 +1,214 @@
+<div class="page narrow">
+  <header>
+    <h2 class="section-title">{{ 'transfer.title' | t }}</h2>
+    <p class="page-subtitle">{{ 'transfer.subtitle' | t }}</p>
+  </header>
+
+  <nav class="stepper" [attr.aria-label]="'transfer.steps' | t">
+    <ol>
+      @for (label of steps; track label; let i = $index) {
+        <li
+          [class.done]="i < step()"
+          [class.current]="i === step()"
+          [attr.aria-current]="i === step() ? 'step' : null"
+        >
+          <span class="dot" aria-hidden="true">
+            @if (i < step()) {
+              <mat-icon svgIcon="check" />
+            } @else {
+              {{ i18n.number(i + 1) }}
+            }
+          </span>
+          <span class="label">{{ label | t }}</span>
+        </li>
+      }
+    </ol>
+  </nav>
+
+  <section class="panel step-panel">
+    @if (busy()) {
+      <mat-progress-bar mode="indeterminate" class="progress" />
+    }
+    <app-error-alert [error]="error()" />
+
+    @switch (step()) {
+      @case (0) {
+        <div class="animate-in" role="radiogroup" [attr.aria-label]="'transfer.chooseAccount' | t">
+          <h3 class="panel-title">{{ 'transfer.chooseAccount' | t }}</h3>
+          @if (accounts(); as list) {
+            @if (list.length === 0) {
+              <app-empty-state illustration="accounts" heading="empty.accounts.title" message="transfer.noAccounts">
+                <a matButton="filled" routerLink="/accounts/new">{{ 'action.openAccount' | t }}</a>
+              </app-empty-state>
+            } @else {
+              <div class="choices">
+                @for (account of list; track account.id) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [class]="'choice ' + account.currency.toLowerCase()"
+                    [class.selected]="sourceId() === account.id"
+                    [attr.aria-checked]="sourceId() === account.id"
+                    (click)="chooseAccount(account.id)"
+                    (dblclick)="goTo(1)"
+                  >
+                    <span class="swatch" aria-hidden="true">{{ account.currency }}</span>
+                    <span class="choice-text">
+                      <strong>{{ currencyName(account.currency) | t }}</strong>
+                      <span class="muted ltr">{{ account.iban | maskedIban }}</span>
+                    </span>
+                    <span class="tabular balance">
+                      {{ prefs.hideBalances() ? '••••' : (account.balance | money: account.currency) }}
+                    </span>
+                  </button>
+                }
+              </div>
+              <div class="actions-row">
+                <a matButton routerLink="/dashboard">{{ 'common.cancel' | t }}</a>
+                <button matButton="filled" type="button" [disabled]="source() === null" (click)="goTo(1)">
+                  {{ 'common.continue' | t }}
+                </button>
+              </div>
+            }
+          } @else if (!error()) {
+            <span class="skeleton" style="height: 72px"></span>
+            <span class="skeleton" style="height: 72px; margin-top: 12px"></span>
+          }
+        </div>
+      }
+
+      @case (1) {
+        <form class="form-stack animate-in" [formGroup]="form" (ngSubmit)="goTo(2)" novalidate>
+          @if (source(); as s) {
+            <button type="button" class="from-summary" (click)="goTo(0)">
+              <span class="muted">{{ 'confirm.from' | t }}</span>
+              <strong>{{ s.currency }} · <span class="ltr">{{ s.iban | maskedIban }}</span></strong>
+              <span class="link-button">{{ 'transfer.edit' | t }}</span>
+            </button>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'transfer.recipient' | t }}</mat-label>
+            <input
+              matInput
+              formControlName="destinationIban"
+              autocomplete="off"
+              spellcheck="false"
+              dir="ltr"
+              placeholder="EG00 0000 0000 …"
+            />
+            <mat-hint>{{ 'transfer.ibanHint' | t }}</mat-hint>
+            <mat-error>{{ 'transfer.ibanError' | t }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="amount-field">
+            <mat-label>{{ 'money.amount' | t }}</mat-label>
+            <input matInput formControlName="amount" inputmode="decimal" autocomplete="off" dir="ltr" />
+            @if (source(); as s) {
+              <span matTextSuffix>&nbsp;{{ s.currency }}</span>
+            }
+            @if (overBalance()) {
+              <mat-hint class="warn-hint">{{ 'money.overBalance' | t }}</mat-hint>
+            } @else if (!prefs.hideBalances() && source()) {
+              <mat-hint>{{ 'money.available' | t: { amount: (source()!.balance | money: source()!.currency) } }}</mat-hint>
+            }
+            <mat-error>{{ 'money.amountError' | t }}</mat-error>
+          </mat-form-field>
+          <div class="actions-row">
+            <button matButton type="button" (click)="goTo(0)">{{ 'common.back' | t }}</button>
+            <button matButton="filled" type="submit">{{ 'common.continue' | t }}</button>
+          </div>
+        </form>
+      }
+
+      @case (2) {
+        @if (source(); as s) {
+          <div class="animate-in">
+            <h3 class="panel-title">{{ 'transfer.reviewTitle' | t }}</h3>
+            <p class="review-amount tabular">{{ amount() | money: s.currency }}</p>
+            <dl class="details-list">
+              <div>
+                <dt>{{ 'confirm.from' | t }}</dt>
+                <dd><span class="ltr">{{ s.iban | iban }}</span></dd>
+              </div>
+              <div>
+                <dt>{{ 'confirm.to' | t }}</dt>
+                <dd><span class="ltr">{{ recipient() | iban }}</span></dd>
+              </div>
+              <div>
+                <dt>{{ 'transfer.fee' | t }}</dt>
+                <dd>{{ 'transfer.free' | t }}</dd>
+              </div>
+            </dl>
+            <p class="note warning">{{ 'transfer.reviewText' | t }}</p>
+            @if (retryHint()) {
+              <p class="note">{{ 'money.retryHint' | t }}</p>
+            }
+            <div class="actions-row">
+              <button matButton type="button" [disabled]="busy()" (click)="goTo(1)">{{ 'transfer.edit' | t }}</button>
+              <button matButton="filled" type="button" class="send" [disabled]="busy()" (click)="send()">
+                <mat-icon svgIcon="transfer" class="flip-rtl" />
+                {{ 'transfer.send' | t: { amount: (amount() | money: s.currency) } }}
+              </button>
+            </div>
+          </div>
+        }
+      }
+
+      @case (3) {
+        @if (result(); as r) {
+          <div class="receipt" role="status">
+            <span class="badge" [class.pending]="r.status !== 'Completed'" aria-hidden="true">
+              <mat-icon [svgIcon]="r.status === 'Completed' ? 'check' : 'pending'" />
+            </span>
+            <h3 class="receipt-title">
+              {{ (r.status === 'Completed' ? 'transfer.successTitle' : 'transfer.pendingTitle') | t }}
+            </h3>
+            <p class="receipt-amount tabular">{{ r.amount | money: r.currency }}</p>
+            <p class="muted">
+              @if (r.status === 'Completed') {
+                {{ 'transfer.successText' | t: { amount: (r.amount | money: r.currency), iban: (recipient() | maskedIban) } }}
+              } @else {
+                {{ 'transfer.pendingText' | t: { amount: (r.amount | money: r.currency) } }}
+              }
+            </p>
+            <dl class="details-list receipt-list" [attr.aria-label]="'transfer.receipt' | t">
+              <div>
+                <dt>{{ 'confirm.to' | t }}</dt>
+                <dd><span class="ltr">{{ recipient() | iban }}</span></dd>
+              </div>
+              @if (source(); as s) {
+                <div>
+                  <dt>{{ 'confirm.from' | t }}</dt>
+                  <dd><span class="ltr">{{ s.iban | maskedIban }}</span></dd>
+                </div>
+              }
+              <div>
+                <dt>{{ 'transfer.reference' | t }}</dt>
+                <dd><span class="ltr tabular">{{ reference() }}</span></dd>
+              </div>
+              <div>
+                <dt>{{ 'transfer.date' | t }}</dt>
+                <dd>{{ i18n.dateTime(r.createdAtUtc) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'transfer.status' | t }}</dt>
+                <dd><app-status-badge [status]="r.status" /></dd>
+              </div>
+            </dl>
+            <div class="receipt-actions">
+              <button matButton="outlined" type="button" (click)="copyReceipt()">
+                <mat-icon svgIcon="copy" />{{ 'transfer.copyDetails' | t }}
+              </button>
+              <button matButton="outlined" type="button" (click)="share()">
+                <mat-icon svgIcon="share" />{{ 'common.share' | t }}
+              </button>
+            </div>
+            <div class="actions-row">
+              <button matButton="tonal" type="button" (click)="another()">{{ 'transfer.another' | t }}</button>
+              <a matButton="filled" routerLink="/dashboard">{{ 'common.done' | t }}</a>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+</div>

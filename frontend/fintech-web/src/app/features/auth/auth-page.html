@@ -1,66 +1,110 @@
-<main class="auth">
-  <mat-card appearance="outlined" class="auth-card">
-    @if (busy()) {
-      <mat-progress-bar mode="indeterminate" />
-    }
-    <mat-card-header>
-      <mat-card-title>{{ mode === 'login' ? 'Welcome back' : 'Create your account' }}</mat-card-title>
-      <mat-card-subtitle>FinTech online banking</mat-card-subtitle>
-    </mat-card-header>
+<div class="auth">
+  <aside class="brand" aria-hidden="true">
+    <div class="brand-top">
+      <span class="logo-mark">F</span>
+      <strong>{{ 'app.name' | t }}</strong>
+    </div>
+    <div class="brand-body">
+      <h2 class="hero-title">{{ 'auth.heroTitle' | t }}</h2>
+      <p class="hero-text">{{ 'auth.heroText' | t }}</p>
+      <ul class="features">
+        <li><mat-icon svgIcon="shield" />{{ 'auth.feature.secure' | t }}</li>
+        <li><mat-icon svgIcon="bolt" />{{ 'auth.feature.instant' | t }}</li>
+        <li><mat-icon svgIcon="globe" />{{ 'auth.feature.currencies' | t }}</li>
+      </ul>
+    </div>
+    <div class="cards">
+      <span class="mini egp"></span>
+      <span class="mini usd"></span>
+      <span class="mini eur"></span>
+    </div>
+  </aside>
 
-    <mat-card-content>
+  <main class="form-side">
+    <div class="tools">
+      <button matButton type="button" (click)="toggleLanguage()" [lang]="i18n.language() === 'en' ? 'ar' : 'en'">
+        <mat-icon svgIcon="language" />{{ 'topbar.otherLanguage' | t }}
+      </button>
+      <button
+        matIconButton
+        type="button"
+        (click)="toggleTheme()"
+        [attr.aria-label]="(prefs.effectiveTheme() === 'dark' ? 'topbar.toLight' : 'topbar.toDark') | t"
+        [matTooltip]="(prefs.effectiveTheme() === 'dark' ? 'topbar.toLight' : 'topbar.toDark') | t"
+      >
+        <mat-icon [svgIcon]="prefs.effectiveTheme() === 'dark' ? 'light-mode' : 'dark-mode'" />
+      </button>
+    </div>
+
+    <div class="form-card animate-in">
+      @if (busy()) {
+        <mat-progress-bar mode="indeterminate" class="progress" />
+      }
+      <span class="logo-mark mobile-logo" aria-hidden="true">F</span>
+      <h1 class="title">{{ (mode === 'login' ? 'auth.welcome' : 'auth.create') | t }}</h1>
+      <p class="muted subtitle">{{ (mode === 'login' ? 'auth.welcomeText' : 'auth.createText') | t }}</p>
+
       <app-error-alert [error]="error()" />
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (mode === 'register') {
           <div class="row">
             <mat-form-field appearance="outline">
-              <mat-label>First name</mat-label>
+              <mat-label>{{ 'auth.firstName' | t }}</mat-label>
               <input matInput formControlName="firstName" autocomplete="given-name" />
-              <mat-error>Enter your first name.</mat-error>
+              <mat-error>{{ 'auth.firstNameError' | t }}</mat-error>
             </mat-form-field>
             <mat-form-field appearance="outline">
-              <mat-label>Last name</mat-label>
+              <mat-label>{{ 'auth.lastName' | t }}</mat-label>
               <input matInput formControlName="lastName" autocomplete="family-name" />
-              <mat-error>Enter your last name.</mat-error>
+              <mat-error>{{ 'auth.lastNameError' | t }}</mat-error>
             </mat-form-field>
           </div>
         }
 
         <mat-form-field appearance="outline">
-          <mat-label>Email</mat-label>
-          <input matInput type="email" formControlName="email" autocomplete="email" />
-          <mat-error>Enter a valid email address.</mat-error>
+          <mat-label>{{ 'auth.email' | t }}</mat-label>
+          <input matInput type="email" formControlName="email" autocomplete="email" dir="ltr" />
+          <mat-error>{{ 'auth.emailError' | t }}</mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>Password</mat-label>
+          <mat-label>{{ 'auth.password' | t }}</mat-label>
           <input
             matInput
-            type="password"
+            [type]="showPassword() ? 'text' : 'password'"
             formControlName="password"
+            dir="ltr"
             [autocomplete]="mode === 'login' ? 'current-password' : 'new-password'"
           />
+          <button
+            matIconButton
+            matSuffix
+            type="button"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="(showPassword() ? 'auth.hidePassword' : 'auth.showPassword') | t"
+            [attr.aria-pressed]="showPassword()"
+          >
+            <mat-icon [svgIcon]="showPassword() ? 'visibility-off' : 'visibility'" />
+          </button>
           @if (mode === 'register') {
-            <mat-hint>8+ characters with upper and lower case, a digit and a symbol.</mat-hint>
+            <mat-hint>{{ 'auth.passwordRules' | t }}</mat-hint>
           }
-          <mat-error>
-            {{ mode === 'register' ? '8+ characters with upper and lower case, a digit and a symbol.' : 'Enter your password.' }}
-          </mat-error>
+          <mat-error>{{ (mode === 'register' ? 'auth.passwordRules' : 'auth.passwordError') | t }}</mat-error>
         </mat-form-field>
 
         <button matButton="filled" type="submit" class="submit" [disabled]="busy()">
-          {{ mode === 'login' ? 'Log in' : 'Create account' }}
+          {{ (mode === 'login' ? 'auth.login' : 'auth.register') | t }}
         </button>
       </form>
-    </mat-card-content>
 
-    <mat-card-actions align="end">
-      @if (mode === 'login') {
-        <a matButton routerLink="/register">New here? Create an account</a>
-      } @else {
-        <a matButton routerLink="/login">Already have an account? Log in</a>
-      }
-    </mat-card-actions>
-  </mat-card>
-</main>
+      <p class="switch muted">
+        @if (mode === 'login') {
+          {{ 'auth.toRegister' | t }} <a routerLink="/register">{{ 'auth.toRegisterLink' | t }}</a>
+        } @else {
+          {{ 'auth.toLogin' | t }} <a routerLink="/login">{{ 'auth.toLoginLink' | t }}</a>
+        }
+      </p>
+    </div>
+  </main>
+</div>

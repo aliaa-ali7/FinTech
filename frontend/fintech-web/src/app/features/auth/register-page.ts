@@ -1,15 +1,18 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth-service';
-import { FriendlyError, toFriendlyError } from '../../core/errors/friendly-error';
+import { toFriendlyError } from '../../core/errors/friendly-error';
+import { TranslatePipe } from '../../core/i18n/i18n';
 import { ErrorAlert } from '../../shared/error-alert';
+import { AuthPageBase } from './auth-page-base';
 
 // Same rules as the Identity API, so most mistakes are shown before sending.
 const PASSWORD_RULES = [
@@ -28,22 +31,22 @@ const PASSWORD_RULES = [
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    MatTooltipModule,
+    TranslatePipe,
     ErrorAlert,
   ],
   templateUrl: './auth-page.html',
   styleUrl: './auth-page.scss',
 })
-export class RegisterPage {
+export class RegisterPage extends AuthPageBase {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected readonly mode: 'login' | 'register' = 'register';
-  protected readonly busy = signal(false);
-  protected readonly error = signal<FriendlyError | null>(null);
+  readonly mode: 'login' | 'register' = 'register';
   protected readonly form = inject(NonNullableFormBuilder).group({
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],

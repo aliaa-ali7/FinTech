@@ -1,0 +1,105 @@
+// Design tokens: the only place with raw colors, sizes, radii, shadows and timings. Everything else
+// uses these variables, so the look can change in one place and stays consistent.
+// Colors use light-dark(): the browser picks the value from the current color-scheme, which is
+// "light dark" (follow the device) unless the user chose a theme (.theme-light / .theme-dark on <html>).
+
+:root {
+  color-scheme: light dark;
+
+  // ---- color: surfaces and text ----
+  --c-bg: light-dark(#f4f5fa, #0a0c13);
+  --c-surface: light-dark(#ffffff, #12151f);
+  --c-surface-2: light-dark(#f6f7fb, #181c29);
+  --c-surface-3: light-dark(#eceef5, #20253a);
+  --c-border: light-dark(#e3e6ef, #252b3f);
+  --c-border-strong: light-dark(#cdd2df, #343b55);
+  --c-text: light-dark(#0e1120, #eceef6);
+  --c-text-muted: light-dark(#5a6177, #9aa2b8);
+  --c-text-subtle: light-dark(#7d8499, #727a92);
+
+  // ---- color: brand and meaning ----
+  --c-primary: light-dark(#4f46e5, #8f88ff);
+  --c-primary-strong: light-dark(#3f37c9, #aaa5ff);
+  --c-primary-soft: light-dark(#eef0ff, #23224a);
+  --c-on-primary: light-dark(#ffffff, #12112e);
+  --c-success: light-dark(#0b8a55, #3fd49a);
+  --c-success-soft: light-dark(#e2f6ec, #0f2a20);
+  --c-danger: light-dark(#d23b3b, #ff7b7b);
+  --c-danger-soft: light-dark(#fdeceb, #34171a);
+  --c-warning: light-dark(#a8650b, #f6bf5b);
+  --c-warning-soft: light-dark(#fdf3e1, #33260f);
+  --c-focus: light-dark(#4f46e5, #a9a4ff);
+  --c-overlay: light-dark(rgb(14 17 32 / 0.45), rgb(0 0 0 / 0.6));
+
+  // ---- gradients: hero and one per currency for the bank cards ----
+  --g-hero: radial-gradient(120% 140% at 100% 0%, #7c5cff 0%, transparent 55%),
+    linear-gradient(135deg, #1b1a4a 0%, #3730a3 55%, #5b21b6 100%);
+  --g-egp: radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.22), transparent 60%),
+    linear-gradient(135deg, #064e3b 0%, #047857 50%, #10b981 100%);
+  --g-usd: radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.2), transparent 60%),
+    linear-gradient(135deg, #1e1b4b 0%, #4338ca 55%, #7c3aed 100%);
+  --g-eur: radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.2), transparent 60%),
+    linear-gradient(135deg, #0c2a4d 0%, #1d4ed8 55%, #0ea5e9 100%);
+  --c-egp: #10b981;
+  --c-usd: #6d5dfc;
+  --c-eur: #0ea5e9;
+
+  // ---- spacing: 4px scale ----
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  // ---- radius ----
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  // ---- shadows (softer in light, deeper in dark) ----
+  --sh-sm: light-dark(0 1px 2px rgb(16 24 40 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4));
+  --sh-md: light-dark(0 4px 16px -4px rgb(16 24 40 / 0.1), 0 6px 20px -6px rgb(0 0 0 / 0.55));
+  --sh-lg: light-dark(0 18px 40px -12px rgb(40 32 120 / 0.28), 0 20px 44px -12px rgb(0 0 0 / 0.7));
+
+  // ---- typography ----
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Arabic',
+    'Noto Sans', Tahoma, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --fs-3xl: 2.5rem;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  // ---- layout ----
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 80px;
+  --topbar-h: 64px;
+  --bottom-nav-h: 64px;
+  --content-max: 1200px;
+
+  // ---- motion ----
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 120ms;
+  --t-med: 220ms;
+  --t-slow: 420ms;
+}
+
+html.theme-light {
+  color-scheme: light;
+}
+
+html.theme-dark {
+  color-scheme: dark;
+}

@@ -1,24 +1,17 @@
-import { LOCALE_ID, Pipe, PipeTransform, inject } from '@angular/core';
+import { Pipe, PipeTransform, inject } from '@angular/core';
+import { I18n } from '../i18n/i18n';
 
-const formatters = new Map<string, Intl.NumberFormat>();
-
-/** Formats an amount from the API with its currency. Display only: no arithmetic on balances. */
-export function formatMoney(amount: number, currency: string, locale: string): string {
-  const key = `${locale}|${currency}`;
-  let formatter = formatters.get(key);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
-    formatters.set(key, formatter);
-  }
-  return formatter.format(amount);
-}
-
-@Pipe({ name: 'money' })
+/**
+ * {{ amount | money: currency }}, in the current language: "EGP 1,000.00" or "‏١٬٠٠٠٫٠٠ ج.م.‏".
+ * Display only: balances and totals always come from the API, the browser never adds money up.
+ * Not pure, so it follows a language change.
+ */
+@Pipe({ name: 'money', pure: false })
 export class MoneyPipe implements PipeTransform {
-  private readonly locale = inject(LOCALE_ID);
+  private readonly i18n = inject(I18n);
 
-  transform(amount: number | null | undefined, currency: string): string {
-    return amount === null || amount === undefined ? '' : formatMoney(amount, currency, this.locale);
+  transform(amount: number | null | undefined, currency: string, sign?: 'in' | 'out'): string {
+    return amount === null || amount === undefined ? '' : this.i18n.money(amount, currency, sign);
   }
 }
 
@@ -27,9 +20,30 @@ export function formatIban(iban: string): string {
   return iban.replace(/(.{4})(?=.)/g, '$1 ');
 }
 
+/** Country code, check digits and the last four: "EG38 •••• •••• 0002". */
+export function maskIban(iban: string): string {
+  return iban.length <= 8 ? iban : `${iban.slice(0, 4)} •••• •••• ${iban.slice(-4)}`;
+}
+
+/**
+ * What users see as a transaction reference: the last 10 characters of its id. The start of a
+ * Version 7 GUID is a timestamp, the same for everything created in the same minute; the end is random.
+ * The history search finds a transaction by it.
+ */
+export function shortReference(id: string): string {
+  return id.replace(/-/g, '').slice(-10).toUpperCase();
+}
+
 @Pipe({ name: 'iban' })
 export class IbanPipe implements PipeTransform {
   transform(iban: string): string {
     return formatIban(iban);
+  }
+}
+
+@Pipe({ name: 'maskedIban' })
+export class MaskedIbanPipe implements PipeTransform {
+  transform(iban: string): string {
+    return maskIban(iban);
   }
 }
